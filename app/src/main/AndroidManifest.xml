@@ -4,6 +4,7 @@
         android:name=".PlutusApp"
         android:allowBackup="false"
         android:label="Plutus"
+        android:icon="@mipmap/ic_launcher"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity
             android:name=".MainActivity"
