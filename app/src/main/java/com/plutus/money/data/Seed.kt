@@ -1,5 +1,8 @@
 package com.plutus.money.data
 
+import android.content.ContentValues
+import android.database.sqlite.SQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.plutus.money.data.CategoryKind.EXPENSE
 import com.plutus.money.data.CategoryKind.INCOME
 
@@ -31,7 +34,15 @@ internal val defaultBankRules = mapOf(
     "Salary" to "Salary", "Gaji" to "Salary",
 )
 
-internal suspend fun seed(dao: PlutusDao) {
-    val ids = defaultCategories.map { it.name }.zip(dao.insertCategories(defaultCategories)).toMap()
-    dao.insertRules(defaultBankRules.map { (bank, ours) -> BankCategoryRule(normalizeBankCategory(bank), ids.getValue(ours)) })
+internal fun seed(db: SupportSQLiteDatabase) {
+    val ids = defaultCategories.associate { c ->
+        c.name to db.insert("categories", SQLiteDatabase.CONFLICT_ABORT, ContentValues().apply {
+            put("name", c.name); put("icon", c.icon); put("kind", c.kind.name); put("excludeFromSpending", c.excludeFromSpending)
+        })
+    }
+    defaultBankRules.forEach { (bank, ours) ->
+        db.insert("bank_category_rules", SQLiteDatabase.CONFLICT_IGNORE, ContentValues().apply {
+            put("bankCategory", normalizeBankCategory(bank)); put("categoryId", ids.getValue(ours))
+        })
+    }
 }
