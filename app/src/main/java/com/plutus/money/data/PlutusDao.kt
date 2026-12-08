@@ -36,7 +36,20 @@ interface PlutusDao {
     @Update suspend fun update(t: Transaction)
 
     @Query("DELETE FROM transactions WHERE id = :id")
-    suspend fun deleteTransaction(id: Long)
+    suspend fun deleteTransactionRow(id: Long)
+
+    /** Captures keep their transactionId so a repost of the same notification stays ignored. */
+    @Query("UPDATE captured_notifications SET status = 'IGNORED' WHERE transactionId = :id")
+    suspend fun ignoreCapturesOf(id: Long)
+
+    @androidx.room.Transaction
+    suspend fun deleteTransaction(id: Long) { ignoreCapturesOf(id); deleteTransactionRow(id) }
+
+    @Query("UPDATE transactions SET possibleDuplicate = 0 WHERE id = :id")
+    suspend fun clearDuplicateFlag(id: Long)
+
+    @Query("UPDATE captured_notifications SET status = 'IGNORED' WHERE id = :id")
+    suspend fun dismissCapture(id: Long)
 
     @Query("SELECT COALESCE(SUM(t.amount), 0) FROM transactions t WHERE t.occurredAt >= :from AND t.occurredAt < :to AND $SPENDING")
     fun spentBetween(from: Long, to: Long): Flow<Long>
@@ -57,7 +70,7 @@ interface PlutusDao {
     suspend fun unmatchedManualBetween(from: Long, to: Long): List<Transaction>
 
     // Categories
-    @Query("SELECT * FROM categories ORDER BY kind, name")
+    @Query("SELECT * FROM categories ORDER BY kind, id")
     fun categories(): Flow<List<Category>>
 
     @Insert suspend fun insertCategories(c: List<Category>): List<Long>
@@ -66,7 +79,13 @@ interface PlutusDao {
     @Query("SELECT COUNT(*) FROM transactions WHERE categoryId = :id")
     suspend fun countInCategory(id: Long): Int
 
-    @Delete suspend fun deleteCategory(c: Category)
+    @Delete suspend fun deleteCategoryRow(c: Category)
+
+    @Query("DELETE FROM bank_category_rules WHERE categoryId = :id") suspend fun deleteRulesFor(id: Long)
+    @Query("DELETE FROM budgets WHERE categoryId = :id") suspend fun deleteBudgetsFor(id: Long)
+
+    @androidx.room.Transaction
+    suspend fun deleteCategory(c: Category) { deleteRulesFor(c.id); deleteBudgetsFor(c.id); deleteCategoryRow(c) }
 
     // Budgets
     @Query("SELECT * FROM budgets")

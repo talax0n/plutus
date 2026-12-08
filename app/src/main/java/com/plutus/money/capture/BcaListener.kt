@@ -26,6 +26,8 @@ class BcaListener : NotificationListenerService() {
         active.sortedBy { it.postTime }.forEach(::handle)
     }
 
+    override fun onListenerDisconnected() = ListenerHealth.markDisconnected(this)
+
     override fun onNotificationPosted(sbn: StatusBarNotification) = handle(sbn)
 
     private fun handle(sbn: StatusBarNotification) {
@@ -48,14 +50,16 @@ class BcaListener : NotificationListenerService() {
 
 object ListenerHealth {
     private const val PREFS = "listener"
-    private const val KEY = "last_connected"
+    private const val CONNECTED = "connected"
 
-    fun markConnected(ctx: Context) =
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(KEY, System.currentTimeMillis()).apply()
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    fun markConnected(ctx: Context) = prefs(ctx).edit().putBoolean(CONNECTED, true).apply()
+    fun markDisconnected(ctx: Context) = prefs(ctx).edit().putBoolean(CONNECTED, false).apply()
 
     fun isGranted(ctx: Context) = ctx.packageName in NotificationManagerCompat.getEnabledListenerPackages(ctx)
 
-    fun lastConnected(ctx: Context): Long = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(KEY, 0)
+    /** Granted but the system unbound us (e.g. MIUI battery saver); capture is paused until rebind. */
+    fun isRunning(ctx: Context) = isGranted(ctx) && prefs(ctx).getBoolean(CONNECTED, false)
 
     fun requestRebind(ctx: Context) {
         if (isGranted(ctx)) NotificationListenerService.requestRebind(ComponentName(ctx, BcaListener::class.java))
