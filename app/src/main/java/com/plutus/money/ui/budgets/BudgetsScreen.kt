@@ -30,7 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.plutus.money.AppGraph
-import com.plutus.money.data.Budget
 import com.plutus.money.data.CategoryKind
 import com.plutus.money.domain.Period
 import com.plutus.money.domain.periodRange
@@ -50,7 +49,7 @@ fun BudgetsScreen(padding: PaddingValues) {
     val scope = rememberCoroutineScope()
     val now = rememberNow()
     val today = now.toLocalDate()
-    val ranges = remember(today) { Period.entries.associateWith { periodRange(it, now).let { r -> r.first.toEpochMilli() to r.second.toEpochMilli() } } }
+    val ranges = remember(today, now.zone) { Period.entries.associateWith { periodRange(it, now).let { r -> r.first.toEpochMilli() to r.second.toEpochMilli() } } }
     val month = ranges.getValue(Period.MONTHLY)
 
     val budgets by remember { dao.budgets() }.collectAsState(emptyList())
@@ -98,13 +97,7 @@ fun BudgetsScreen(padding: PaddingValues) {
             allowClear = !e.required,
             onDismiss = { editing = null },
             onSave = { value ->
-                scope.launch {
-                    val existing = budgets.firstOrNull { it.period == e.period && it.categoryId == e.categoryId }
-                    when {
-                        value == null -> existing?.let { dao.deleteBudget(it.id) }
-                        else -> dao.upsertBudget(Budget(id = existing?.id ?: 0, period = e.period, categoryId = e.categoryId, limit = value))
-                    }
-                }
+                scope.launch { dao.setBudget(e.period, e.categoryId, value) }
                 editing = null
             },
         )

@@ -34,8 +34,8 @@ class BcaListener : NotificationListenerService() {
         if (!isCaptureSource(sbn.packageName, BuildConfig.DEBUG)) return
         val extras = sbn.notification.extras
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
-        val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString()
-        if (text.isNullOrBlank()) return
+        val text = notificationBody(extras.getCharSequence(Notification.EXTRA_BIG_TEXT), extras.getCharSequence(Notification.EXTRA_TEXT))
+        if (text == null && title.isNullOrBlank()) return // group summaries; a title-only alert still goes to the parser
         scope.launch {
             runCatching { AppGraph.ingestor.ingest(sbn.packageName, sbn.key, title, text, Instant.ofEpochMilli(sbn.postTime)) }
                 .onFailure { Log.e("Plutus", "ingest failed", it) }

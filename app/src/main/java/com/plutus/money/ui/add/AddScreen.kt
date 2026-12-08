@@ -52,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.room.withTransaction
 import com.plutus.money.AppGraph
 import com.plutus.money.data.CategoryKind
 import com.plutus.money.data.Source
@@ -71,7 +72,7 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddScreen(editId: Long?, onDone: () -> Unit) {
+fun AddScreen(editId: Long?, fromCaptureId: Long? = null, onDone: () -> Unit) {
     val dao = AppGraph.dao
     val scope = rememberCoroutineScope()
     val zone = ZoneId.systemDefault()
@@ -108,8 +109,9 @@ fun AddScreen(editId: Long?, onDone: () -> Unit) {
             day == LocalDate.now() -> System.currentTimeMillis()
             else -> day.atTime(LocalTime.NOON).atZone(zone).toInstant().toEpochMilli()
         }
-        if (old == null) {
+        if (old == null) AppGraph.db.withTransaction {
             dao.insert(Transaction(amount = amount, direction = direction, occurredAt = occurredAt, categoryId = categoryId, note = note.ifBlank { null }, source = Source.MANUAL))
+            fromCaptureId?.let { dao.dismissCapture(it) } // the unreadable alert is resolved only once its entry exists
         } else {
             dao.update(old.copy(amount = amount, direction = direction, occurredAt = occurredAt, note = note.ifBlank { null }))
             if (categoryId != old.categoryId) AppGraph.ingestor.setCategory(old.id, categoryId)

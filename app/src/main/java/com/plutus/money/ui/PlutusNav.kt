@@ -101,10 +101,20 @@ private fun PlutusNav() {
             composable(Tab.Transactions.route) { TransactionsScreen(padding, onOpen = openTxn) }
             composable(Tab.Budgets.route) { BudgetsScreen(padding) }
             composable(Tab.Settings.route) { SettingsScreen(padding, onCategories = { nav.navigate("categories") }, onReview = { nav.navigate("review") }) }
-            composable("add?id={id}", arguments = listOf(navArgument("id") { type = NavType.LongType; defaultValue = -1L })) { e ->
-                AddScreen(editId = e.arguments?.getLong("id")?.takeIf { it > 0 }, onDone = { nav.popBackStack() })
+            composable(
+                "add?id={id}&capture={capture}",
+                arguments = listOf(
+                    navArgument("id") { type = NavType.LongType; defaultValue = -1L },
+                    navArgument("capture") { type = NavType.LongType; defaultValue = -1L },
+                ),
+            ) { e ->
+                AddScreen(
+                    editId = e.arguments?.getLong("id")?.takeIf { it > 0 },
+                    fromCaptureId = e.arguments?.getLong("capture")?.takeIf { it > 0 },
+                    onDone = { nav.popBackStack() },
+                )
             }
-            composable("review") { ReviewScreen(onBack = { nav.popBackStack() }, onAddManually = { nav.navigate("add") }, onOpen = openTxn) }
+            composable("review") { ReviewScreen(onBack = { nav.popBackStack() }, onAddManually = { id -> nav.navigate("add?capture=$id") }, onOpen = openTxn) }
             composable("categories") { CategoriesScreen(onBack = { nav.popBackStack() }) }
         }
     }

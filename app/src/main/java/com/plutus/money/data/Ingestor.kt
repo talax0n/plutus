@@ -66,10 +66,11 @@ class Ingestor(private val db: PlutusDb) {
         val manual = dao.transaction(manualId) ?: return@withTransaction
         val caps = dao.capturesFor(manualId)
         val first = caps.minByOrNull { it.postedAt } ?: return@withTransaction
-        val categoryId = manual.bankCategory?.let { dao.ruleFor(normalizeBankCategory(it)) }
+        val bank = parseBca(null, first.rawText.substringAfter('\n')) as? ParseResult.Txn ?: return@withTransaction
+        val categoryId = bank.bankCategory?.let { dao.ruleFor(normalizeBankCategory(it)) }
         val newId = dao.insert(Transaction(
-            amount = manual.amount, direction = manual.direction, occurredAt = first.postedAt, categoryId = categoryId,
-            bankCategory = manual.bankCategory, source = Source.NOTIFICATION, sourceApp = first.packageName, rawText = first.rawText,
+            amount = bank.amount, direction = bank.direction, occurredAt = first.postedAt, categoryId = categoryId,
+            bankCategory = bank.bankCategory, source = Source.NOTIFICATION, sourceApp = first.packageName, rawText = first.rawText,
         ))
         caps.forEach { dao.setCapture(it.id, newId, CaptureStatus.LINKED) }
         dao.update(manual.copy(bankCategory = null, sourceApp = null, rawText = null))

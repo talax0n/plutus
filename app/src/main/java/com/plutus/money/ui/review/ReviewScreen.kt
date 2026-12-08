@@ -41,7 +41,7 @@ import java.time.ZoneId
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReviewScreen(onBack: () -> Unit, onAddManually: () -> Unit, onOpen: (Long) -> Unit) {
+fun ReviewScreen(onBack: () -> Unit, onAddManually: (captureId: Long) -> Unit, onOpen: (Long) -> Unit) {
     val dao = AppGraph.dao
     val scope = rememberCoroutineScope()
     val unparsed by remember { dao.needsReview() }.collectAsState(emptyList())
@@ -74,7 +74,7 @@ fun ReviewScreen(onBack: () -> Unit, onAddManually: () -> Unit, onOpen: (Long) -
                                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(n.rawText, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilledTonalButton(onClick = { scope.launch { dao.dismissCapture(n.id) }; onAddManually() }) { Text("Add manually") }
+                                FilledTonalButton(onClick = { onAddManually(n.id) }) { Text("Add manually") }
                                 OutlinedButton(onClick = { scope.launch { dao.dismissCapture(n.id) } }) { Text("Not a payment") }
                             }
                         }

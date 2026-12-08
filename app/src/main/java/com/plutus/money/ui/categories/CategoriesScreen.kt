@@ -110,8 +110,8 @@ fun CategoriesScreen(onBack: () -> Unit) {
                 Row {
                     if (c.id != 0L) TextButton(onClick = {
                         scope.launch {
-                            if (dao.countInCategory(c.id) > 0) Toast.makeText(ctx, "Move its transactions to another category first", Toast.LENGTH_LONG).show()
-                            else { dao.deleteCategory(c); editing = null }
+                            if (dao.deleteCategoryIfUnused(c)) editing = null
+                            else Toast.makeText(ctx, "Move its transactions to another category first", Toast.LENGTH_LONG).show()
                         }
                     }) { Text("Delete") }
                     TextButton(onClick = { editing = null }) { Text("Cancel") }

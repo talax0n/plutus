@@ -64,9 +64,9 @@ fun HomeScreen(
     val ctx = LocalContext.current
     val now = rememberNow()
     val today = now.toLocalDate()
-    val day = remember(today) { periodRange(Period.DAILY, now).let { it.first.toEpochMilli() to it.second.toEpochMilli() } }
-    val week = remember(today) { periodRange(Period.WEEKLY, now).let { it.first.toEpochMilli() to it.second.toEpochMilli() } }
-    val month = remember(today) { periodRange(Period.MONTHLY, now).let { it.first.toEpochMilli() to it.second.toEpochMilli() } }
+    val day = remember(today, now.zone) { periodRange(Period.DAILY, now).let { it.first.toEpochMilli() to it.second.toEpochMilli() } }
+    val week = remember(today, now.zone) { periodRange(Period.WEEKLY, now).let { it.first.toEpochMilli() to it.second.toEpochMilli() } }
+    val month = remember(today, now.zone) { periodRange(Period.MONTHLY, now).let { it.first.toEpochMilli() to it.second.toEpochMilli() } }
 
     val spentToday by remember(day) { dao.spentBetween(day.first, day.second) }.collectAsState(0L)
     val spentWeek by remember(week) { dao.spentBetween(week.first, week.second) }.collectAsState(0L)

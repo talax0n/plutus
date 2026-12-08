@@ -84,17 +84,29 @@ interface PlutusDao {
     @Query("DELETE FROM bank_category_rules WHERE categoryId = :id") suspend fun deleteRulesFor(id: Long)
     @Query("DELETE FROM budgets WHERE categoryId = :id") suspend fun deleteBudgetsFor(id: Long)
 
+    /** Returns false (and changes nothing) if any transaction still uses [c]. */
     @androidx.room.Transaction
-    suspend fun deleteCategory(c: Category) { deleteRulesFor(c.id); deleteBudgetsFor(c.id); deleteCategoryRow(c) }
+    suspend fun deleteCategoryIfUnused(c: Category): Boolean {
+        if (countInCategory(c.id) > 0) return false
+        deleteRulesFor(c.id); deleteBudgetsFor(c.id); deleteCategoryRow(c)
+        return true
+    }
 
     // Budgets
     @Query("SELECT * FROM budgets")
     fun budgets(): Flow<List<Budget>>
 
-    @Upsert suspend fun upsertBudget(b: Budget)
+    @Insert suspend fun insertBudget(b: Budget)
 
-    @Query("DELETE FROM budgets WHERE id = :id")
-    suspend fun deleteBudget(id: Long)
+    @Query("DELETE FROM budgets WHERE period = :period AND categoryId IS :categoryId")
+    suspend fun clearBudget(period: com.plutus.money.domain.Period, categoryId: Long?)
+
+    /** SQLite's unique index treats NULL categories as distinct, so replace atomically instead of upserting. */
+    @androidx.room.Transaction
+    suspend fun setBudget(period: com.plutus.money.domain.Period, categoryId: Long?, limit: Long?) {
+        clearBudget(period, categoryId)
+        if (limit != null) insertBudget(Budget(period = period, categoryId = categoryId, limit = limit))
+    }
 
     // Rules
     @Query("SELECT categoryId FROM bank_category_rules WHERE bankCategory = :normalized")

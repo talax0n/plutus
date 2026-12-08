@@ -43,7 +43,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.plutus.money.AppGraph
 import com.plutus.money.capture.ListenerHealth
-import com.plutus.money.data.Budget
 import com.plutus.money.domain.Period
 import com.plutus.money.ui.formatRupiah
 import com.plutus.money.ui.rememberResumeCount
@@ -90,7 +89,7 @@ fun OnboardingScreen() {
         }
 
         Button(
-            onClick = { scope.launch { AppGraph.dao.upsertBudget(Budget(period = Period.MONTHLY, categoryId = null, limit = budget)) } },
+            onClick = { scope.launch { AppGraph.dao.setBudget(Period.MONTHLY, null, budget) } },
             enabled = budget > 0,
             modifier = Modifier.fillMaxWidth().height(56.dp),
             shape = RoundedCornerShape(16.dp),
