@@ -1,0 +1,37 @@
+package com.plutus.money.data
+
+import com.plutus.money.domain.Direction
+import com.plutus.money.domain.Period
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.Instant
+
+class BackupTest {
+    private val data = BackupData(
+        categories = listOf(Category(1, "Food", "food", CategoryKind.EXPENSE), Category(8, "Own accounts", "own", CategoryKind.EXPENSE, excludeFromSpending = true)),
+        budgets = listOf(Budget(1, Period.MONTHLY, null, 3_000_000), Budget(2, Period.MONTHLY, 1, 800_000)),
+        rules = listOf(BankCategoryRule("makanan", 1)),
+        transactions = listOf(
+            Transaction(1, 26000, Direction.OUT, 1_765_000_000_000, 1, "Makanan", null, Source.NOTIFICATION, "com.bca", "BCA mobile\nFinancial Diary: x"),
+            Transaction(2, 15000, Direction.OUT, 1_765_000_100_000, null, null, "parkir \"cash\"", Source.MANUAL, possibleDuplicate = true),
+        ),
+        captures = listOf(CapturedNotification(1, "com.bca", "0|com.bca|0|FCM|1", 1_765_000_000_000, "BCA mobile\nFinancial Diary: x", 1, CaptureStatus.LINKED)),
+    )
+
+    @Test fun roundTrip() {
+        val decoded = decodeBackup(encodeBackup(data, Instant.parse("2026-12-09T00:00:00Z")))
+        assertEquals(DecodeResult.Ok(data), decoded)
+    }
+
+    @Test fun decode_rejectsFutureVersion() {
+        val json = encodeBackup(data, Instant.EPOCH).replace("\"schemaVersion\":1", "\"schemaVersion\":2")
+        val r = decodeBackup(json)
+        assertTrue(r is DecodeResult.Error && r.message.contains("newer"))
+    }
+
+    @Test fun decode_rejectsGarbage() {
+        assertTrue(decodeBackup("hello") is DecodeResult.Error)
+        assertTrue(decodeBackup("{\"schemaVersion\":1}") is DecodeResult.Error)
+    }
+}

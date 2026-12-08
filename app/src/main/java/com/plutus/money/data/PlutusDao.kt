@@ -121,4 +121,11 @@ interface PlutusDao {
     @Query("SELECT * FROM bank_category_rules") suspend fun allRules(): List<BankCategoryRule>
     @Insert suspend fun insertTransactions(t: List<Transaction>)
     @Insert suspend fun insertBudgets(b: List<Budget>)
+    @Query("SELECT * FROM captured_notifications") suspend fun allCaptures(): List<CapturedNotification>
+    @Insert suspend fun insertCaptures(c: List<CapturedNotification>)
+    @Query("DELETE FROM captured_notifications") suspend fun clearCaptures()
+    @Query("DELETE FROM transactions") suspend fun clearTransactions()
+    @Query("DELETE FROM bank_category_rules") suspend fun clearRules()
+    @Query("DELETE FROM budgets") suspend fun clearBudgets()
+    @Query("DELETE FROM categories") suspend fun clearCategories()
 }
