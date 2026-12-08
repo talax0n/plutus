@@ -15,6 +15,7 @@ data class BackupData(
     val rules: List<BankCategoryRule>,
     val transactions: List<Transaction>,
     val captures: List<CapturedNotification>,
+    val balance: BalanceAnchor? = null,
 )
 
 sealed interface DecodeResult {
@@ -43,6 +44,7 @@ fun encodeBackup(d: BackupData, exportedAt: Instant): String = JSONObject().appl
         put("id", it.id); put("packageName", it.packageName); put("key", it.key); put("postedAt", it.postedAt)
         put("rawText", it.rawText); putN("transactionId", it.transactionId); put("status", it.status.name)
     })
+    d.balance?.let { put("balance", JSONObject().put("amount", it.amount).put("setAt", it.setAt)) }
 }.toString()
 
 /** Problems that would corrupt the ledger if imported; empty when the backup is consistent. */
@@ -56,6 +58,7 @@ internal fun BackupData.problems(): List<String> = buildList {
     if (rules.map { it.bankCategory }.toSet().size != rules.size) add("conflicting bank category rules")
     if (budgets.any { it.limit <= 0 || (it.categoryId != null && it.categoryId !in catIds) }) add("invalid budgets")
     if (budgets.map { it.period to it.categoryId }.toSet().size != budgets.size) add("more than one budget for the same period")
+    if (balance != null && balance.amount < 0) add("negative balance")
     if (captures.any { it.transactionId != null && it.transactionId !in txnIds && it.status == CaptureStatus.LINKED }) add("captures point to missing transactions")
 }
 
@@ -75,6 +78,7 @@ fun decodeBackup(json: String): DecodeResult = try {
         captures = o.list("captures") {
             CapturedNotification(getLong("id"), getString("packageName"), getString("key"), getLong("postedAt"), getString("rawText"), long("transactionId"), CaptureStatus.valueOf(getString("status")))
         },
+        balance = o.optJSONObject("balance")?.let { BalanceAnchor(amount = it.getLong("amount"), setAt = it.getLong("setAt")) },
     ).let { d -> d.problems().takeIf { it.isNotEmpty() }?.let { DecodeResult.Error("This backup is damaged: ${it.joinToString(", ")}.") } ?: DecodeResult.Ok(d) }
 } catch (e: Exception) {
     DecodeResult.Error("Not a valid Plutus backup (${e.message})")
@@ -82,13 +86,14 @@ fun decodeBackup(json: String): DecodeResult = try {
 
 suspend fun PlutusDb.snapshot(): BackupData = withTransaction {
     val d = dao()
-    BackupData(d.allCategories(), d.allBudgets(), d.allRules(), d.allTransactions(), d.allCaptures())
+    BackupData(d.allCategories(), d.allBudgets(), d.allRules(), d.allTransactions(), d.allCaptures(), d.balanceAnchorOnce())
 }
 
 /** Replaces all data with [b], atomically. */
 suspend fun PlutusDb.replaceAll(b: BackupData) = withTransaction {
     val d = dao()
-    d.clearCaptures(); d.clearTransactions(); d.clearRules(); d.clearBudgets(); d.clearCategories()
+    d.clearBalanceAnchor(); d.clearCaptures(); d.clearTransactions(); d.clearRules(); d.clearBudgets(); d.clearCategories()
     d.insertCategories(b.categories); d.insertRulesStrict(b.rules); d.insertBudgets(b.budgets)
     d.insertTransactions(b.transactions); d.insertCaptures(b.captures)
+    b.balance?.let { d.setBalanceAnchor(it) }
 }

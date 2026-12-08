@@ -18,9 +18,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.ReportProblem
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -28,7 +31,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
+import android.content.Context
+import com.plutus.money.data.BalanceAnchor
+import com.plutus.money.ui.budgets.AmountDialog
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -75,6 +85,18 @@ fun HomeScreen(
     val budgets by remember { dao.budgets() }.collectAsState(emptyList())
     val recent by remember { dao.recent(8) }.collectAsState(emptyList())
     val reviewCount by remember { dao.reviewCount() }.collectAsState(0)
+    val anchor by remember { dao.balanceAnchor() }.collectAsState(null)
+    val bankNet by remember(anchor?.setAt) { dao.bankNetSince(anchor?.setAt ?: Long.MAX_VALUE) }.collectAsState(0L)
+    val balance = anchor?.let { it.amount + bankNet }
+    val prefs = remember { ctx.getSharedPreferences("plutus", Context.MODE_PRIVATE) }
+    var hidden by remember { mutableStateOf(prefs.getBoolean("hideBalance", false)) }
+    var editingBalance by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    if (editingBalance) AmountDialog("Current BCA balance", balance?.coerceAtLeast(0), allowClear = false, onDismiss = { editingBalance = false }) { v ->
+        editingBalance = false
+        if (v != null) scope.launch { dao.setBalanceAnchor(BalanceAnchor(amount = v, setAt = System.currentTimeMillis())) }
+    }
 
     val overall = { p: Period -> budgets.firstOrNull { it.period == p && it.categoryId == null }?.limit }
     val monthly = overall(Period.MONTHLY) ?: 0L
@@ -105,8 +127,12 @@ fun HomeScreen(
         if (reviewCount > 0) item { Banner(Icons.Outlined.ReportProblem, "$reviewCount item${if (reviewCount > 1) "s" else ""} need${if (reviewCount == 1) "s" else ""} review", onReview) }
 
         item {
+            BalanceCard(balance, hidden, onToggleHidden = { hidden = !hidden; prefs.edit().putBoolean("hideBalance", hidden).apply() }, onEdit = { editingBalance = true })
+        }
+
+        item {
             Card(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp).clickable(onClick = onBudgets),
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp).clickable(onClick = onBudgets),
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
             ) {
@@ -162,6 +188,31 @@ fun HomeScreen(
             )
         }
         items(recent, key = { it.id }) { TxnItem(it) { onOpenTransaction(it.id) } }
+    }
+}
+
+@Composable
+private fun BalanceCard(balance: Long?, hidden: Boolean, onToggleHidden: () -> Unit, onEdit: () -> Unit) {
+    Card(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clickable(onClick = onEdit),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
+    ) {
+        Column(Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("BCA balance", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                if (balance != null) IconButton(onClick = onToggleHidden) {
+                    Icon(if (hidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, if (hidden) "Show balance" else "Hide balance")
+                }
+            }
+            if (balance == null) {
+                Text("Set your balance", style = MaterialTheme.typography.headlineSmall)
+                Text("Type what myBCA shows once. Plutus keeps it up to date from your BCA payments.", style = MaterialTheme.typography.bodySmall)
+            } else {
+                Text(if (hidden) "Rp ••••••" else formatRupiah(balance), style = MaterialTheme.typography.displaySmall.amount)
+                Text("Tap to correct it", style = MaterialTheme.typography.bodySmall)
+            }
+        }
     }
 }
 

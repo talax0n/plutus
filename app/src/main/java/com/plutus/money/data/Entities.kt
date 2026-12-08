@@ -59,6 +59,14 @@ data class CapturedNotification(
     val status: CaptureStatus,
 )
 
+/** The bank balance the user typed in at [setAt]; the live balance adds bank-captured money moved since. */
+@Entity(tableName = "balance_anchor")
+data class BalanceAnchor(
+    @PrimaryKey val id: Int = 1,
+    val amount: Long,
+    val setAt: Long,
+)
+
 /** A transaction joined with its category, for lists. */
 data class TxnRow(
     val id: Long,

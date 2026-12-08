@@ -1,14 +1,16 @@
 package com.plutus.money.data
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [Transaction::class, Category::class, Budget::class, BankCategoryRule::class, CapturedNotification::class],
-    version = 1,
+    entities = [Transaction::class, Category::class, Budget::class, BankCategoryRule::class, CapturedNotification::class, BalanceAnchor::class],
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
     exportSchema = true,
 )
 abstract class PlutusDb : RoomDatabase() {

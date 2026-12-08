@@ -152,6 +152,18 @@ interface PlutusDao {
     @Query("SELECT * FROM bank_category_rules") suspend fun allRules(): List<BankCategoryRule>
     @Insert suspend fun insertTransactions(t: List<Transaction>)
     @Insert suspend fun insertBudgets(b: List<Budget>)
+    @Query("SELECT * FROM balance_anchor WHERE id = 1") fun balanceAnchor(): Flow<BalanceAnchor?>
+    @Query("SELECT * FROM balance_anchor WHERE id = 1") suspend fun balanceAnchorOnce(): BalanceAnchor?
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun setBalanceAnchor(a: BalanceAnchor)
+    @Query("DELETE FROM balance_anchor") suspend fun clearBalanceAnchor()
+
+    /** Net money moved through BCA since [from]: only transactions a bank notification confirmed, so cash entries don't count. */
+    @Query("""
+        SELECT COALESCE(SUM(CASE WHEN direction = 'IN' THEN amount ELSE -amount END), 0) FROM transactions t
+        WHERE t.occurredAt >= :from AND EXISTS (SELECT 1 FROM captured_notifications c WHERE c.transactionId = t.id AND c.status = 'LINKED')
+    """)
+    fun bankNetSince(from: Long): Flow<Long>
+
     @Query("SELECT * FROM captured_notifications") suspend fun allCaptures(): List<CapturedNotification>
     @Insert suspend fun insertCaptures(c: List<CapturedNotification>)
     @Query("DELETE FROM captured_notifications") suspend fun clearCaptures()

@@ -4,6 +4,7 @@ import com.plutus.money.domain.Direction
 import com.plutus.money.domain.Period
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.json.JSONObject
 import org.junit.Test
 import java.time.Instant
 
@@ -17,11 +18,23 @@ class BackupTest {
             Transaction(2, 15000, Direction.OUT, 1_765_000_100_000, null, null, "parkir \"cash\"", Source.MANUAL, possibleDuplicate = true),
         ),
         captures = listOf(CapturedNotification(1, "com.bca", "0|com.bca|0|FCM|1", 1_765_000_000_000, "BCA mobile\nFinancial Diary: x", 1, CaptureStatus.LINKED)),
+        balance = BalanceAnchor(amount = 4_250_000, setAt = 1_764_999_000_000),
     )
 
     @Test fun roundTrip() {
         val decoded = decodeBackup(encodeBackup(data, Instant.parse("2026-12-09T00:00:00Z")))
         assertEquals(DecodeResult.Ok(data), decoded)
+    }
+
+    @Test fun decode_olderBackupWithoutBalance_hasNoBalance() {
+        val old = JSONObject(encodeBackup(data, Instant.EPOCH)).apply { remove("balance") }.toString()
+        val r = decodeBackup(old)
+        assertEquals(DecodeResult.Ok(data.copy(balance = null)), r)
+    }
+
+    @Test fun decode_rejectsNegativeBalance() {
+        val bad = encodeBackup(data.copy(balance = BalanceAnchor(amount = -1, setAt = 0)), Instant.EPOCH)
+        assertTrue(decodeBackup(bad) is DecodeResult.Error)
     }
 
     @Test fun decode_rejectsFutureVersion() {
