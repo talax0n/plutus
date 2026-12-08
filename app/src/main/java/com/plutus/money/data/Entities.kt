@@ -1,0 +1,78 @@
+package com.plutus.money.data
+
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import com.plutus.money.domain.Direction
+import com.plutus.money.domain.Period
+
+enum class Source { NOTIFICATION, MANUAL }
+enum class CategoryKind { EXPENSE, INCOME }
+enum class CaptureStatus { LINKED, NEEDS_REVIEW, IGNORED }
+
+@Entity(tableName = "transactions", indices = [Index("occurredAt"), Index("categoryId")])
+data class Transaction(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val amount: Long,
+    val direction: Direction,
+    val occurredAt: Long,
+    val categoryId: Long? = null,
+    val bankCategory: String? = null,
+    val note: String? = null,
+    val source: Source,
+    val sourceApp: String? = null,
+    val rawText: String? = null,
+    val possibleDuplicate: Boolean = false,
+)
+
+@Entity(tableName = "categories")
+data class Category(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val icon: String,
+    val kind: CategoryKind,
+    val excludeFromSpending: Boolean = false,
+)
+
+@Entity(tableName = "budgets", indices = [Index(value = ["period", "categoryId"], unique = true)])
+data class Budget(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val period: Period,
+    val categoryId: Long? = null,
+    val limit: Long,
+)
+
+@Entity(tableName = "bank_category_rules")
+data class BankCategoryRule(
+    @PrimaryKey val bankCategory: String,
+    val categoryId: Long,
+)
+
+@Entity(tableName = "captured_notifications", indices = [Index("packageName", "key"), Index("postedAt"), Index("transactionId")])
+data class CapturedNotification(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val packageName: String,
+    val key: String,
+    val postedAt: Long,
+    val rawText: String,
+    val transactionId: Long? = null,
+    val status: CaptureStatus,
+)
+
+/** A transaction joined with its category, for lists. */
+data class TxnRow(
+    val id: Long,
+    val amount: Long,
+    val direction: Direction,
+    val occurredAt: Long,
+    val categoryId: Long?,
+    val categoryName: String?,
+    val categoryIcon: String?,
+    val bankCategory: String?,
+    val note: String?,
+    val source: Source,
+    val possibleDuplicate: Boolean,
+    val matched: Boolean,
+)
+
+data class CategorySpend(val categoryId: Long?, val name: String?, val icon: String?, val total: Long)

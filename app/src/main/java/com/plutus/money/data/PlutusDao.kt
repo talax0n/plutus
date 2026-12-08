@@ -1,0 +1,124 @@
+package com.plutus.money.data
+
+import androidx.room.Dao
+import androidx.room.Delete
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+private const val ROW = """
+    SELECT t.id, t.amount, t.direction, t.occurredAt, t.categoryId, c.name AS categoryName, c.icon AS categoryIcon,
+           t.bankCategory, t.note, t.source, t.possibleDuplicate,
+           (t.source = 'MANUAL' AND EXISTS(SELECT 1 FROM captured_notifications n WHERE n.transactionId = t.id)) AS matched
+    FROM transactions t LEFT JOIN categories c ON c.id = t.categoryId
+"""
+
+private const val SPENDING = """
+    t.direction = 'OUT' AND (t.categoryId IS NULL OR t.categoryId NOT IN (SELECT id FROM categories WHERE excludeFromSpending = 1))
+"""
+
+@Dao
+interface PlutusDao {
+    // Transactions
+    @Query("$ROW WHERE t.occurredAt >= :from AND t.occurredAt < :to ORDER BY t.occurredAt DESC")
+    fun rowsBetween(from: Long, to: Long): Flow<List<TxnRow>>
+
+    @Query("$ROW ORDER BY t.occurredAt DESC LIMIT :limit")
+    fun recent(limit: Int): Flow<List<TxnRow>>
+
+    @Query("SELECT * FROM transactions WHERE id = :id")
+    suspend fun transaction(id: Long): Transaction?
+
+    @Insert suspend fun insert(t: Transaction): Long
+    @Update suspend fun update(t: Transaction)
+
+    @Query("DELETE FROM transactions WHERE id = :id")
+    suspend fun deleteTransaction(id: Long)
+
+    @Query("SELECT COALESCE(SUM(t.amount), 0) FROM transactions t WHERE t.occurredAt >= :from AND t.occurredAt < :to AND $SPENDING")
+    fun spentBetween(from: Long, to: Long): Flow<Long>
+
+    @Query("SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE occurredAt >= :from AND occurredAt < :to AND direction = 'IN'")
+    fun incomeBetween(from: Long, to: Long): Flow<Long>
+
+    @Query("""
+        SELECT t.categoryId, c.name, c.icon, SUM(t.amount) AS total FROM transactions t LEFT JOIN categories c ON c.id = t.categoryId
+        WHERE t.occurredAt >= :from AND t.occurredAt < :to AND $SPENDING GROUP BY t.categoryId ORDER BY total DESC
+    """)
+    fun spendByCategory(from: Long, to: Long): Flow<List<CategorySpend>>
+
+    @Query("""
+        SELECT * FROM transactions WHERE source = 'MANUAL' AND occurredAt >= :from AND occurredAt <= :to
+        AND id NOT IN (SELECT transactionId FROM captured_notifications WHERE transactionId IS NOT NULL)
+    """)
+    suspend fun unmatchedManualBetween(from: Long, to: Long): List<Transaction>
+
+    // Categories
+    @Query("SELECT * FROM categories ORDER BY kind, name")
+    fun categories(): Flow<List<Category>>
+
+    @Insert suspend fun insertCategories(c: List<Category>): List<Long>
+    @Upsert suspend fun upsertCategory(c: Category): Long
+
+    @Query("SELECT COUNT(*) FROM transactions WHERE categoryId = :id")
+    suspend fun countInCategory(id: Long): Int
+
+    @Delete suspend fun deleteCategory(c: Category)
+
+    // Budgets
+    @Query("SELECT * FROM budgets")
+    fun budgets(): Flow<List<Budget>>
+
+    @Upsert suspend fun upsertBudget(b: Budget)
+
+    @Query("DELETE FROM budgets WHERE id = :id")
+    suspend fun deleteBudget(id: Long)
+
+    // Rules
+    @Query("SELECT categoryId FROM bank_category_rules WHERE bankCategory = :normalized")
+    suspend fun ruleFor(normalized: String): Long?
+
+    @Upsert suspend fun upsertRule(r: BankCategoryRule)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertRules(r: List<BankCategoryRule>)
+
+    // Captures
+    @Query("""
+        SELECT * FROM captured_notifications WHERE transactionId IS NOT NULL
+        AND ((packageName = :pkg AND `key` = :key) OR (postedAt >= :from AND postedAt <= :to))
+    """)
+    suspend fun priorCaptures(pkg: String, key: String, from: Long, to: Long): List<CapturedNotification>
+
+    @Query("SELECT packageName FROM captured_notifications WHERE transactionId = :txnId")
+    suspend fun capturePkgs(txnId: Long): List<String>
+
+    @Query("SELECT COUNT(*) FROM captured_notifications WHERE packageName = :pkg AND `key` = :key AND rawText = :raw")
+    suspend fun captureCount(pkg: String, key: String, raw: String): Int
+
+    @Insert suspend fun insertCapture(n: CapturedNotification): Long
+
+    @Query("SELECT * FROM captured_notifications WHERE transactionId = :txnId")
+    suspend fun capturesFor(txnId: Long): List<CapturedNotification>
+
+    @Query("UPDATE captured_notifications SET transactionId = :txnId, status = :status WHERE id = :id")
+    suspend fun setCapture(id: Long, txnId: Long?, status: CaptureStatus)
+
+    @Query("SELECT * FROM captured_notifications WHERE status = 'NEEDS_REVIEW' ORDER BY postedAt DESC")
+    fun needsReview(): Flow<List<CapturedNotification>>
+
+    @Query("$ROW WHERE t.possibleDuplicate = 1 ORDER BY t.occurredAt DESC")
+    fun possibleDuplicates(): Flow<List<TxnRow>>
+
+    @Query("SELECT (SELECT COUNT(*) FROM captured_notifications WHERE status = 'NEEDS_REVIEW') + (SELECT COUNT(*) FROM transactions WHERE possibleDuplicate = 1)")
+    fun reviewCount(): Flow<Int>
+
+    // Backup
+    @Query("SELECT * FROM transactions") suspend fun allTransactions(): List<Transaction>
+    @Query("SELECT * FROM categories") suspend fun allCategories(): List<Category>
+    @Query("SELECT * FROM budgets") suspend fun allBudgets(): List<Budget>
+    @Query("SELECT * FROM bank_category_rules") suspend fun allRules(): List<BankCategoryRule>
+    @Insert suspend fun insertTransactions(t: List<Transaction>)
+    @Insert suspend fun insertBudgets(b: List<Budget>)
+}
