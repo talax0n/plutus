@@ -30,6 +30,21 @@ class BackupTest {
         assertTrue(r is DecodeResult.Error && r.message.contains("newer"))
     }
 
+    @Test fun decode_rejectsNonPositiveAmount() {
+        val bad = encodeBackup(data.copy(transactions = data.transactions.map { it.copy(amount = -5) }), Instant.EPOCH)
+        assertTrue(decodeBackup(bad) is DecodeResult.Error)
+    }
+
+    @Test fun decode_rejectsMissingCategoryReference() {
+        val bad = encodeBackup(data.copy(rules = listOf(BankCategoryRule("makanan", 99))), Instant.EPOCH)
+        assertTrue(decodeBackup(bad) is DecodeResult.Error)
+    }
+
+    @Test fun decode_rejectsDuplicateOverallBudget() {
+        val bad = encodeBackup(data.copy(budgets = data.budgets + Budget(3, com.plutus.money.domain.Period.MONTHLY, null, 1)), Instant.EPOCH)
+        assertTrue(decodeBackup(bad) is DecodeResult.Error)
+    }
+
     @Test fun decode_rejectsGarbage() {
         assertTrue(decodeBackup("hello") is DecodeResult.Error)
         assertTrue(decodeBackup("{\"schemaVersion\":1}") is DecodeResult.Error)

@@ -101,7 +101,7 @@ interface PlutusDao {
     suspend fun ruleFor(normalized: String): Long?
 
     @Upsert suspend fun upsertRule(r: BankCategoryRule)
-    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertRules(r: List<BankCategoryRule>)
+    @Insert suspend fun insertRulesStrict(r: List<BankCategoryRule>)
 
     // Captures
     @Query("""
@@ -113,8 +113,8 @@ interface PlutusDao {
     @Query("SELECT packageName FROM captured_notifications WHERE transactionId = :txnId")
     suspend fun capturePkgs(txnId: Long): List<String>
 
-    @Query("SELECT COUNT(*) FROM captured_notifications WHERE packageName = :pkg AND `key` = :key AND rawText = :raw")
-    suspend fun captureCount(pkg: String, key: String, raw: String): Int
+    @Query("SELECT COUNT(*) FROM captured_notifications WHERE packageName = :pkg AND `key` = :key AND rawText = :raw AND ABS(postedAt - :postedAt) < 1000")
+    suspend fun captureCount(pkg: String, key: String, raw: String, postedAt: Long): Int
 
     @Insert suspend fun insertCapture(n: CapturedNotification): Long
 

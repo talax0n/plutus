@@ -51,6 +51,24 @@ class DedupTest {
         assertEquals(Create(false), decide(cap(my, "k1"), emptyList(),
             listOf(ManualCandidate(9, t0.minus(Duration.ofHours(3)), 38000, Direction.OUT))))
 
+    @Test fun decide_deletedTxnNotPaired() {
+        // myBCA alert's transaction was deleted by the user; a separate BCA-mobile-only payment must not vanish into it
+        val dead = prior(my, "k1", 1).copy(live = false)
+        assertEquals(Create(false), decide(cap(mobile, "m1", t0.plusSeconds(60)), listOf(dead), emptyList()))
+    }
+
+    @Test fun decide_deletedTxnRepostStillIgnored() =
+        assertEquals(Ignore, decide(cap(my, "k1"), listOf(prior(my, "k1", 1).copy(live = false)), emptyList()))
+
+    @Test fun decide_reusedKeyLaterIsNew() =
+        assertEquals(Create(false), decide(cap(my, "k1", t0.plus(Duration.ofDays(1))), listOf(prior(my, "k1", 1)), emptyList()))
+
+    @Test fun decide_conflictingCategoryNotPaired() =
+        assertEquals(Create(false), decide(cap(mobile, "m1", t0.plusSeconds(60)).copy(category = "Transfer out"), listOf(prior(my, "k1", 1).copy(category = "Food")), emptyList()))
+
+    @Test fun decide_equivalentCategoryPaired() =
+        assertEquals(LinkTo(1), decide(cap(mobile, "m1", t0.plusSeconds(60)).copy(category = "Food"), listOf(prior(my, "k1", 1).copy(category = "Food")), emptyList()))
+
     @Test fun decide_pairPreferredOverManual() =
         assertEquals(LinkTo(1), decide(cap(mobile, "m1"), listOf(prior(my, "k1", 1)),
             listOf(ManualCandidate(9, t0, 38000, Direction.OUT))))

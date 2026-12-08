@@ -18,7 +18,7 @@ class Ingestor(private val db: PlutusDb) {
         val raw = listOfNotNull(title, text).joinToString("\n")
         when (val parsed = parseBca(title, text)) {
             ParseResult.NotTransaction -> Unit
-            ParseResult.Unrecognized -> if (dao.captureCount(pkg, key, raw) == 0) {
+            ParseResult.Unrecognized -> if (dao.captureCount(pkg, key, raw, postedAt.toEpochMilli()) == 0) {
                 dao.insertCapture(CapturedNotification(packageName = pkg, key = key, postedAt = postedAt.toEpochMilli(), rawText = raw, status = CaptureStatus.NEEDS_REVIEW))
             }
             is ParseResult.Txn -> ingestTxn(pkg, key, raw, postedAt, parsed)
@@ -31,11 +31,14 @@ class Ingestor(private val db: PlutusDb) {
         val priors = dao.priorCaptures(pkg, key, at - window, at + window).mapNotNull { n ->
             val parsed = parseBca(null, n.rawText.substringAfter('\n')) as? ParseResult.Txn ?: return@mapNotNull null
             val txnId = n.transactionId ?: return@mapNotNull null
-            PriorCapture(n.packageName, n.key, n.rawText, Instant.ofEpochMilli(n.postedAt), parsed.direction, parsed.amount, txnId, dao.capturePkgs(txnId).toSet())
+            PriorCapture(
+                n.packageName, n.key, n.rawText, Instant.ofEpochMilli(n.postedAt), parsed.direction, parsed.amount, txnId,
+                dao.capturePkgs(txnId).toSet(), canonicalBankCategory(parsed.bankCategory), live = n.status == CaptureStatus.LINKED,
+            )
         }
         val manuals = dao.unmatchedManualBetween(at - window, at + window)
             .map { ManualCandidate(it.id, Instant.ofEpochMilli(it.occurredAt), it.amount, it.direction) }
-        val capture = Capture(pkg, key, raw, postedAt, p.direction, p.amount)
+        val capture = Capture(pkg, key, raw, postedAt, p.direction, p.amount, canonicalBankCategory(p.bankCategory))
 
         fun linked(txnId: Long) = CapturedNotification(packageName = pkg, key = key, postedAt = at, rawText = raw, transactionId = txnId, status = CaptureStatus.LINKED)
 

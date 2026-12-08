@@ -34,6 +34,11 @@ internal val defaultBankRules = mapOf(
     "Salary" to "Salary", "Gaji" to "Salary",
 )
 
+private val canonical by lazy { defaultBankRules.mapKeys { normalizeBankCategory(it.key) } }
+
+/** Fixed bilingual equivalence used for dedup; independent of the user's learned rules. */
+fun canonicalBankCategory(bank: String?): String? = bank?.let { canonical[normalizeBankCategory(it)] }
+
 internal fun seed(db: SupportSQLiteDatabase) {
     val ids = defaultCategories.associate { c ->
         c.name to db.insert("categories", SQLiteDatabase.CONFLICT_ABORT, ContentValues().apply {

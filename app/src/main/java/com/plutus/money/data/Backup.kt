@@ -45,11 +45,26 @@ fun encodeBackup(d: BackupData, exportedAt: Instant): String = JSONObject().appl
     })
 }.toString()
 
+/** Problems that would corrupt the ledger if imported; empty when the backup is consistent. */
+internal fun BackupData.problems(): List<String> = buildList {
+    val catIds = categories.map { it.id }.toSet()
+    val txnIds = transactions.map { it.id }.toSet()
+    if (categories.map { it.id }.size != catIds.size) add("duplicate category ids")
+    if (transactions.any { it.amount <= 0 }) add("non-positive amounts")
+    if (transactions.any { it.categoryId != null && it.categoryId !in catIds }) add("transactions point to missing categories")
+    if (rules.any { it.categoryId !in catIds }) add("rules point to missing categories")
+    if (rules.map { it.bankCategory }.toSet().size != rules.size) add("conflicting bank category rules")
+    if (budgets.any { it.limit <= 0 || (it.categoryId != null && it.categoryId !in catIds) }) add("invalid budgets")
+    if (budgets.map { it.period to it.categoryId }.toSet().size != budgets.size) add("more than one budget for the same period")
+    if (captures.any { it.transactionId != null && it.transactionId !in txnIds && it.status == CaptureStatus.LINKED }) add("captures point to missing transactions")
+}
+
 fun decodeBackup(json: String): DecodeResult = try {
     val o = JSONObject(json)
     val v = o.getInt("schemaVersion")
     if (v > BACKUP_SCHEMA_VERSION) DecodeResult.Error("This backup is from a newer version of Plutus (v$v). Update the app first.")
-    else DecodeResult.Ok(BackupData(
+    else if (v < 1) DecodeResult.Error("Unsupported backup version $v.")
+    else BackupData(
         categories = o.list("categories") { Category(getLong("id"), getString("name"), getString("icon"), CategoryKind.valueOf(getString("kind")), getBoolean("excludeFromSpending")) },
         budgets = o.list("budgets") { Budget(getLong("id"), Period.valueOf(getString("period")), long("categoryId"), getLong("limit")) },
         rules = o.list("rules") { BankCategoryRule(getString("bankCategory"), getLong("categoryId")) },
@@ -60,7 +75,7 @@ fun decodeBackup(json: String): DecodeResult = try {
         captures = o.list("captures") {
             CapturedNotification(getLong("id"), getString("packageName"), getString("key"), getLong("postedAt"), getString("rawText"), long("transactionId"), CaptureStatus.valueOf(getString("status")))
         },
-    ))
+    ).let { d -> d.problems().takeIf { it.isNotEmpty() }?.let { DecodeResult.Error("This backup is damaged: ${it.joinToString(", ")}.") } ?: DecodeResult.Ok(d) }
 } catch (e: Exception) {
     DecodeResult.Error("Not a valid Plutus backup (${e.message})")
 }
@@ -74,6 +89,6 @@ suspend fun PlutusDb.snapshot(): BackupData = withTransaction {
 suspend fun PlutusDb.replaceAll(b: BackupData) = withTransaction {
     val d = dao()
     d.clearCaptures(); d.clearTransactions(); d.clearRules(); d.clearBudgets(); d.clearCategories()
-    d.insertCategories(b.categories); d.insertRules(b.rules); d.insertBudgets(b.budgets)
+    d.insertCategories(b.categories); d.insertRulesStrict(b.rules); d.insertBudgets(b.budgets)
     d.insertTransactions(b.transactions); d.insertCaptures(b.captures)
 }
