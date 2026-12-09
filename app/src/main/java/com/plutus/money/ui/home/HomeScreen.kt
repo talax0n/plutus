@@ -423,7 +423,10 @@ private fun Treemap(cats: List<CategorySpend>, total: Long, ink: Color, modifier
     val share = (first.total.toFloat() / total).coerceIn(0.35f, if (rest.isEmpty()) 1f else 0.75f)
     Row(modifier.clip(RoundedCornerShape(10.dp)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         Box(Modifier.weight(share).fillMaxHeight().background(ink).padding(8.dp)) {
-            Text("${first.name ?: "Other"}\n${first.total * 100 / total}%", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = Color.White)
+            Column {
+                Text(first.name ?: "Other", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${first.total * 100 / total}%", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = Color.White)
+            }
         }
         if (rest.isNotEmpty()) Column(Modifier.weight(1 - share).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             val restTotal = rest.sumOf { it.total }.coerceAtLeast(1)
