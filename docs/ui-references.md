@@ -22,3 +22,7 @@ Mobbin references (iOS):
 - Donut with rounded segments and a "% of expenses" list below: [Origin](https://mobbin.com/screens/2d9ad60d-fc72-4c9c-a0d5-ac5c18ff4bc4), [Rocket Money](https://mobbin.com/screens/ee2dfe42-9611-44fb-bbe7-88ba4ede7f03)
 - Bills split into upcoming and paid: [Quicken](https://mobbin.com/screens/f8776143-92ee-4bd5-a60e-c7738fe7982d), [Up](https://mobbin.com/screens/f74de08d-881e-46b4-bb44-1715b802d238)
 - Day grid with tap-to-inspect: [Monzo](https://mobbin.com/screens/fc38868c-15e2-4acd-9a7f-df9a83ecbf9b)
+
+## Split bill (v1.5)
+
+Mobbin references (iOS): [Revolut](https://mobbin.com/screens/3fc54275-80f7-41c1-83ee-2dbff8296221) dark split screen with "You paid" card and per-person "Owes you" rows, [Wise](https://mobbin.com/screens/2e45a42f-2609-4eb0-adb0-43d9f78bc064) add-people field, [Vipps](https://mobbin.com/screens/29371741-5017-4565-8630-4f2a93ed380b) Even/Amount switch with remaining to distribute.

@@ -18,6 +18,7 @@ data class BackupData(
     val balance: BalanceAnchor? = null,
     val bills: List<Bill> = emptyList(),
     val billPayments: List<BillPayment> = emptyList(),
+    val splits: List<SplitShare> = emptyList(),
 )
 
 sealed interface DecodeResult {
@@ -48,6 +49,7 @@ fun encodeBackup(d: BackupData, exportedAt: Instant): String = JSONObject().appl
     })
     put("bills", d.bills.toJson { put("id", it.id); put("name", it.name); put("amount", it.amount); put("dueDay", it.dueDay); putN("categoryId", it.categoryId); put("color", it.color) })
     put("billPayments", d.billPayments.toJson { put("billId", it.billId); put("month", it.month); put("paidAt", it.paidAt); putN("transactionId", it.transactionId) })
+    put("splits", d.splits.toJson { put("id", it.id); put("transactionId", it.transactionId); put("friend", it.friend); put("amount", it.amount); putN("settledAt", it.settledAt) })
     d.balance?.let { put("balance", JSONObject().put("amount", it.amount).put("setAt", it.setAt)) }
 }.toString()
 
@@ -66,6 +68,8 @@ internal fun BackupData.problems(): List<String> = buildList {
     val billIds = bills.map { it.id }.toSet()
     if (bills.any { it.amount <= 0 || it.dueDay !in 1..31 || (it.categoryId != null && it.categoryId !in catIds) }) add("invalid bills")
     if (billPayments.any { it.billId !in billIds }) add("bill payments point to missing bills")
+    if (splits.any { it.amount <= 0 || it.transactionId !in txnIds || it.friend.isBlank() }) add("invalid split shares")
+    if (splits.groupBy { it.transactionId }.any { (id, s) -> s.sumOf { it.amount } > (transactions.firstOrNull { it.id == id }?.amount ?: 0) }) add("split shares add up to more than their payment")
     if (billPayments.any { it.transactionId != null && it.transactionId !in txnIds }) add("bill payments point to missing transactions")
     if (captures.any { it.transactionId != null && it.transactionId !in txnIds && it.status == CaptureStatus.LINKED }) add("captures point to missing transactions")
 }
@@ -88,6 +92,7 @@ fun decodeBackup(json: String): DecodeResult = try {
         },
         bills = if (o.has("bills")) o.list("bills") { Bill(getLong("id"), getString("name"), getLong("amount"), getInt("dueDay"), long("categoryId"), getLong("color")) } else emptyList(),
         billPayments = if (o.has("billPayments")) o.list("billPayments") { BillPayment(getLong("billId"), getString("month"), getLong("paidAt"), if (has("transactionId")) long("transactionId") else null) } else emptyList(),
+        splits = if (o.has("splits")) o.list("splits") { SplitShare(getLong("id"), getLong("transactionId"), getString("friend"), getLong("amount"), long("settledAt")) } else emptyList(),
         balance = o.optJSONObject("balance")?.let { BalanceAnchor(amount = it.getLong("amount"), setAt = it.getLong("setAt")) },
     ).let { d -> d.problems().takeIf { it.isNotEmpty() }?.let { DecodeResult.Error("This backup is damaged: ${it.joinToString(", ")}.") } ?: DecodeResult.Ok(d) }
 } catch (e: Exception) {
@@ -96,15 +101,15 @@ fun decodeBackup(json: String): DecodeResult = try {
 
 suspend fun PlutusDb.snapshot(): BackupData = withTransaction {
     val d = dao()
-    BackupData(d.allCategories(), d.allBudgets(), d.allRules(), d.allTransactions(), d.allCaptures(), d.balanceAnchorOnce(), d.allBills(), d.allBillPayments())
+    BackupData(d.allCategories(), d.allBudgets(), d.allRules(), d.allTransactions(), d.allCaptures(), d.balanceAnchorOnce(), d.allBills(), d.allBillPayments(), d.allSplits())
 }
 
 /** Replaces all data with [b], atomically. */
 suspend fun PlutusDb.replaceAll(b: BackupData) = withTransaction {
     val d = dao()
-    d.clearBillPayments(); d.clearBills(); d.clearBalanceAnchor(); d.clearCaptures(); d.clearTransactions(); d.clearRules(); d.clearBudgets(); d.clearCategories()
+    d.clearAllSplits(); d.clearBillPayments(); d.clearBills(); d.clearBalanceAnchor(); d.clearCaptures(); d.clearTransactions(); d.clearRules(); d.clearBudgets(); d.clearCategories()
     d.insertCategories(b.categories); d.insertRulesStrict(b.rules); d.insertBudgets(b.budgets)
     d.insertTransactions(b.transactions); d.insertCaptures(b.captures)
     b.balance?.let { d.setBalanceAnchor(it) }
-    d.insertBills(b.bills); d.insertBillPayments(b.billPayments)
+    d.insertBills(b.bills); d.insertBillPayments(b.billPayments); d.insertSplits(b.splits)
 }

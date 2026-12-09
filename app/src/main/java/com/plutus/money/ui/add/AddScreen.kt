@@ -79,7 +79,7 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddScreen(editId: Long?, fromCaptureId: Long? = null, onDone: () -> Unit) {
+fun AddScreen(editId: Long?, fromCaptureId: Long? = null, onDone: () -> Unit, onSplit: (Long) -> Unit = {}) {
     val dao = AppGraph.dao
     val scope = rememberCoroutineScope()
     val zone = ZoneId.systemDefault()
@@ -194,6 +194,19 @@ fun AddScreen(editId: Long?, fromCaptureId: Long? = null, onDone: () -> Unit) {
             )
         }
 
+        if (editId != null && direction == Direction.OUT) {
+            val splits by remember(editId) { dao.splitsForFlow(editId) }.collectAsState(emptyList())
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(CircleShape).clickable { onSplit(editId) }.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Split bill", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Text(
+                    if (splits.isEmpty()) "With friends" else "${splits.size} friend${if (splits.size > 1) "s" else ""} · ${formatAmount(splits.filter { it.settledAt == null }.sumOf { it.amount })} owed",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
         if (direction == Direction.OUT) Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(CircleShape).clickable { owed = !owed }.padding(horizontal = 12.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,

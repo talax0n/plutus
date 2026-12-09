@@ -90,6 +90,23 @@ data class Bill(
 )
 data class BillPayment(val billId: Long, val month: String, val paidAt: Long, val transactionId: Long? = null)
 
+/** A friend's share of a payment the owner made; open until [settledAt] is set. */
+@Entity(
+    tableName = "split_shares",
+    indices = [Index("transactionId")],
+    foreignKeys = [ForeignKey(entity = Transaction::class, parentColumns = ["id"], childColumns = ["transactionId"], onDelete = ForeignKey.CASCADE)],
+)
+data class SplitShare(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val transactionId: Long,
+    val friend: String,
+    val amount: Long,
+    val settledAt: Long? = null,
+)
+
+/** An open share with the payment it belongs to, for the "To be paid back" list. */
+data class OpenShare(val id: Long, val transactionId: Long, val friend: String, val amount: Long, val occurredAt: Long, val note: String?, val categoryName: String?)
+
 data class BankFlow(val moneyIn: Long, val moneyOut: Long) {
     val net get() = moneyIn - moneyOut
 }

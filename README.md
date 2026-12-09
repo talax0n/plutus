@@ -38,7 +38,8 @@ Plutus reads the payment notifications from myBCA and BCA mobile, turns each one
 - **Overview.** Shows what's left to spend, an "on pace / too fast" status, your spending against last month, your top categories, budget per day, money in vs out, your savings rate and bills still to pay. You can step back through earlier months.
 - **Spending calendar.** One square per day of the month, darker the more you spent and red on days over your even daily share of the budget. Tap a day for its total and number of payments.
 - **Spending.** A three-month heatmap (one square per day, so heavy days stand out) or a donut by category, with today, daily average and the change against the same days last month. Switch between expenses and income.
-- **To be paid back.** Mark money you lent with "To be paid back" and tap "Paid back" when it returns.
+- **Split bills.** Tap "Split bill" on the pop-up after a BCA payment, or on any payment. Add friends, split equally or set custom amounts, and Plutus keeps the leftover rupiah as your share so it always adds up. Each friend's share joins "To be paid back", grouped by friend, with a Remind button that sends a WhatsApp-ready message and "Paid back" when they settle.
+- **To be paid back.** Lent the whole amount? Mark the payment "To be paid back" and tap "Paid back" when it returns.
 - **Budgets.** What's left to spend this month, whether you're on pace or too fast, what's safe to spend each day, days left, and a monthly limit for each category with a ring showing how much is used. Weekly and daily limits are optional.
 - **Bills.** Recurring monthly payments as stacked cards with due dates (overdue, due today, days left), split into upcoming and paid, with what's left to pay and the change against last month. A BCA payment with the same amount near the due date marks the bill paid on its own.
 - **BCA balance.** Enter your balance once and Plutus keeps it up to date from captured payments. One tap hides it.

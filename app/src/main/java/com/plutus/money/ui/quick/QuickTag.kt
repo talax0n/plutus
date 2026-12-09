@@ -1,5 +1,10 @@
 package com.plutus.money.ui.quick
 
+import android.content.Intent
+import androidx.compose.foundation.layout.Row
+import com.plutus.money.MainActivity
+import com.plutus.money.ui.PendingNav
+
 import android.content.Context
 import android.graphics.PixelFormat
 import android.os.Handler
@@ -115,6 +120,15 @@ object QuickTag {
                         txnId, visible,
                         onPick = { t, categoryId, note -> hideThen { save(t, categoryId, note) } },
                         onLater = { t, note -> hideThen { save(t, null, note) } },
+                        onSplit = { t, note ->
+                            hideThen {
+                                save(t, null, note)
+                                ctx.startActivity(
+                                    Intent(ctx, MainActivity::class.java).putExtra(PendingNav.EXTRA, "split/${t.id}")
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                                )
+                            }
+                        },
                         onDismiss = { hideThen {} },
                     )
                 }
@@ -169,6 +183,7 @@ private fun QuickTagOverlay(
     visible: Boolean,
     onPick: (Transaction, Long, String) -> Unit,
     onLater: (Transaction, String) -> Unit,
+    onSplit: (Transaction, String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val txn by produceState<Transaction?>(null, txnId) { value = AppGraph.dao.transaction(txnId) }
@@ -182,7 +197,7 @@ private fun QuickTagOverlay(
         ) {
             // An overlay has no Activity surface providing content color, so set it here.
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-                txn?.let { SheetContent(it, onPick, onLater) }
+                txn?.let { SheetContent(it, onPick, onLater, onSplit) }
             }
         }
     }
@@ -190,7 +205,7 @@ private fun QuickTagOverlay(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SheetContent(t: Transaction, onPick: (Transaction, Long, String) -> Unit, onLater: (Transaction, String) -> Unit) {
+private fun SheetContent(t: Transaction, onPick: (Transaction, Long, String) -> Unit, onLater: (Transaction, String) -> Unit, onSplit: (Transaction, String) -> Unit) {
     val categories by remember { AppGraph.dao.categories() }.collectAsState(emptyList())
     var note by remember(t.id) { mutableStateOf("") }
     val out = t.direction == Direction.OUT
@@ -256,8 +271,13 @@ private fun SheetContent(t: Transaction, onPick: (Transaction, Long, String) -> 
             ),
         )
         Spacer(Modifier.height(4.dp))
-        TextButton(onClick = { onLater(t, note) }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-            Text(if (t.categoryId != null) "Keep as is" else "Later", style = MaterialTheme.typography.bodyLarge)
+        Row(Modifier.fillMaxWidth()) {
+            if (t.direction == Direction.OUT) TextButton(onClick = { onSplit(t, note) }, modifier = Modifier.weight(1f).height(48.dp)) {
+                Text("Split bill", style = MaterialTheme.typography.bodyLarge)
+            }
+            TextButton(onClick = { onLater(t, note) }, modifier = Modifier.weight(1f).height(48.dp)) {
+                Text(if (t.categoryId != null) "Keep as is" else "Later", style = MaterialTheme.typography.bodyLarge)
+            }
         }
     }
 }

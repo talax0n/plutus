@@ -37,8 +37,41 @@ interface PlutusDao {
     @Query("$ROW WHERE t.owedBack = 1 ORDER BY t.occurredAt DESC")
     fun owedRows(): Flow<List<TxnRow>>
 
-    @Query("SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE owedBack = 1")
+    /** Whole payments lent out plus friends' open shares of split bills. */
+    @Query("SELECT (SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE owedBack = 1) + (SELECT COALESCE(SUM(amount), 0) FROM split_shares WHERE settledAt IS NULL)")
     fun owedTotal(): Flow<Long>
+
+    // Split bills
+    @Query("SELECT * FROM split_shares WHERE transactionId = :txnId ORDER BY id")
+    suspend fun splitsFor(txnId: Long): List<SplitShare>
+
+    @Query("SELECT * FROM split_shares WHERE transactionId = :txnId ORDER BY id")
+    fun splitsForFlow(txnId: Long): Flow<List<SplitShare>>
+
+    @Query("DELETE FROM split_shares WHERE transactionId = :txnId") suspend fun clearSplits(txnId: Long)
+    @Insert suspend fun insertSplits(s: List<SplitShare>)
+
+    @androidx.room.Transaction
+    suspend fun replaceSplits(txnId: Long, shares: List<SplitShare>) { clearSplits(txnId); insertSplits(shares) }
+
+    @Query("""
+        SELECT s.id, s.transactionId, s.friend, s.amount, t.occurredAt, t.note, c.name AS categoryName
+        FROM split_shares s JOIN transactions t ON t.id = s.transactionId LEFT JOIN categories c ON c.id = t.categoryId
+        WHERE s.settledAt IS NULL ORDER BY t.occurredAt DESC
+    """)
+    fun openShares(): Flow<List<OpenShare>>
+
+    @Query("UPDATE split_shares SET settledAt = :at WHERE id = :id") suspend fun settleShare(id: Long, at: Long)
+
+    @Query("UPDATE split_shares SET settledAt = :at WHERE settledAt IS NULL AND LOWER(TRIM(friend)) = LOWER(TRIM(:friend))")
+    suspend fun settleFriend(friend: String, at: Long)
+
+    /** Friends split with before, most recent first, for quick picking. */
+    @Query("SELECT friend FROM split_shares s JOIN transactions t ON t.id = s.transactionId GROUP BY LOWER(TRIM(friend)) ORDER BY MAX(t.occurredAt) DESC LIMIT 12")
+    fun recentFriends(): Flow<List<String>>
+
+    @Query("SELECT * FROM split_shares") suspend fun allSplits(): List<SplitShare>
+    @Query("DELETE FROM split_shares") suspend fun clearAllSplits()
 
     @Query("UPDATE transactions SET owedBack = :owed WHERE id = :id")
     suspend fun setOwedBack(id: Long, owed: Boolean)

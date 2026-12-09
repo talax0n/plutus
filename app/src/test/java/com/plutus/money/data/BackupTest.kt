@@ -21,6 +21,7 @@ class BackupTest {
         balance = BalanceAnchor(amount = 4_250_000, setAt = 1_764_999_000_000),
         bills = listOf(Bill(1, "Netflix", 186_000, dueDay = 5, categoryId = 1, color = 0xFFE50914)),
         billPayments = listOf(BillPayment(1, "2026-12", 1_765_000_000_000, transactionId = 1)),
+        splits = listOf(SplitShare(1, transactionId = 1, friend = "Darren", amount = 8_000, settledAt = null), SplitShare(2, transactionId = 1, friend = "Sheriska", amount = 8_000, settledAt = 1_765_100_000_000)),
     )
 
     @Test fun roundTrip() {
@@ -60,6 +61,16 @@ class BackupTest {
         for (i in 0 until txns.length()) txns.getJSONObject(i).remove("owedBack")
         val r = decodeBackup(o.toString()) as DecodeResult.Ok
         assertEquals(listOf(false, false), r.data.transactions.map { it.owedBack })
+    }
+
+    @Test fun decode_olderBackupWithoutSplits_hasNone() {
+        val old = JSONObject(encodeBackup(data, Instant.EPOCH)).apply { remove("splits") }.toString()
+        assertEquals(DecodeResult.Ok(data.copy(splits = emptyList())), decodeBackup(old))
+    }
+
+    @Test fun decode_rejectsSplitsAddingUpToMoreThanThePayment() {
+        val bad = encodeBackup(data.copy(splits = listOf(SplitShare(1, 1, "Darren", 26_001, null))), Instant.EPOCH)
+        assertTrue(decodeBackup(bad) is DecodeResult.Error)
     }
 
     @Test fun decode_rejectsNegativeBalance() {

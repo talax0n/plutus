@@ -67,6 +67,8 @@ import com.plutus.money.domain.Period
 import com.plutus.money.ui.add.AddScreen
 import com.plutus.money.ui.budgets.BudgetsScreen
 import com.plutus.money.ui.bills.BillsScreen
+import com.plutus.money.ui.split.SplitScreen
+import androidx.compose.runtime.LaunchedEffect
 import com.plutus.money.ui.spending.OwedScreen
 import com.plutus.money.ui.spending.SpendingScreen
 import androidx.compose.material.icons.outlined.BarChart
@@ -115,6 +117,8 @@ private fun PlutusNav() {
     val route = entry?.destination?.route
     val onTab = Tab.entries.any { it.route == route }
     val openTxn = { id: Long -> nav.navigate("add?id=$id") }
+    val pending by PendingNav.route.collectAsState()
+    LaunchedEffect(pending) { pending?.let { nav.navigate(it); PendingNav.route.value = null } }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -131,6 +135,9 @@ private fun PlutusNav() {
                 )
             }
             composable(Tab.Spending.route) { SpendingScreen(padding, onOpenTransaction = openTxn, onOwed = { nav.navigate("owed") }) }
+            composable("split/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { e ->
+                SplitScreen(e.arguments!!.getLong("id"), onBack = { nav.popBackStack() }, onSaved = { nav.popBackStack(); nav.navigate("owed") })
+            }
             composable("owed") { OwedScreen(onBack = { nav.popBackStack() }, onOpenTransaction = openTxn) }
             composable(Tab.Transactions.route) { TransactionsScreen(padding, onOpen = openTxn) }
             composable(Tab.Budgets.route) { BudgetsScreen(padding) }
@@ -147,6 +154,7 @@ private fun PlutusNav() {
                     editId = e.arguments?.getLong("id")?.takeIf { it > 0 },
                     fromCaptureId = e.arguments?.getLong("capture")?.takeIf { it > 0 },
                     onDone = { nav.popBackStack() },
+                    onSplit = { id -> nav.navigate("split/$id") },
                 )
             }
             composable("review") { ReviewScreen(onBack = { nav.popBackStack() }, onAddManually = { id -> nav.navigate("add?capture=$id") }, onOpen = openTxn) }
