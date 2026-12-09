@@ -35,6 +35,7 @@ Plutus reads the payment notifications from myBCA and BCA mobile, turns each one
 - **Automatic capture.** Every payment from myBCA or BCA mobile becomes a transaction within seconds, with no bank login and no scraping. Both apps notify for the same payment, so Plutus counts it once.
 - **Tag it on the spot.** A bottom sheet slides up over whatever app you are in, so you can pick a category or add a note while you still remember what you bought.
 - **Overview.** Shows what's left to spend, an "on pace / too fast" status, your spending against last month, your top categories, budget per day, money in vs out, your savings rate and bills still to pay. You can step back through earlier months.
+- **Spending calendar.** One square per day of the month, darker the more you spent and red on days over your even daily share of the budget. Tap a day for its total and number of payments.
 - **Budgets.** One monthly limit, plus optional weekly, daily and per-category limits. When there's no daily limit, the daily allowance is what's left this month divided by the days left.
 - **Bills.** Recurring monthly payments with due dates, shown as overdue, due today or days left. A BCA payment with the same amount near the due date marks the bill paid on its own.
 - **BCA balance.** Enter your balance once and Plutus keeps it up to date from captured payments. One tap hides it.
@@ -125,7 +126,7 @@ The script refuses to run without `keystore/keystore.properties`, with uncommitt
 | Storage | Room 2.7 with KSP, auto-migrations, exported schemas in `app/schemas` |
 | Capture | `NotificationListenerService`, `TYPE_APPLICATION_OVERLAY` window for the quick-tag sheet |
 | Build | Android Gradle Plugin 8.11, min SDK 26, target SDK 36 |
-| Tests | JUnit 4, 77 JVM unit tests for parsing, dedup, periods, pace, trends, bills, backups and update checks |
+| Tests | JUnit 4, 87 JVM unit tests for parsing, dedup, periods, pace, trends, bills, backups and update checks |
 
 ## Project structure
 
