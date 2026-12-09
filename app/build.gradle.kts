@@ -15,8 +15,8 @@ android {
         applicationId = "com.plutus.money"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "1.4.0"
+        versionCode = 8
+        versionName = "1.5.0"
     }
 
     // The signing key stays off git: keystore/ is ignored. Without keystore/keystore.properties,
