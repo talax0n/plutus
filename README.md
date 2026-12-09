@@ -37,8 +37,10 @@ Plutus reads the payment notifications from myBCA and BCA mobile, turns each one
 - **Tag it on the spot.** A bottom sheet slides up over whatever app you are in, so you can pick a category or add a note while you still remember what you bought.
 - **Overview.** Shows what's left to spend, an "on pace / too fast" status, your spending against last month, your top categories, budget per day, money in vs out, your savings rate and bills still to pay. You can step back through earlier months.
 - **Spending calendar.** One square per day of the month, darker the more you spent and red on days over your even daily share of the budget. Tap a day for its total and number of payments.
-- **Budgets.** One monthly limit, plus optional weekly, daily and per-category limits. When there's no daily limit, the daily allowance is what's left this month divided by the days left.
-- **Bills.** Recurring monthly payments with due dates, shown as overdue, due today or days left. A BCA payment with the same amount near the due date marks the bill paid on its own.
+- **Spending.** A three-month heatmap (one square per day, so heavy days stand out) or a donut by category, with today, daily average and the change against the same days last month. Switch between expenses and income.
+- **To be paid back.** Mark money you lent with "To be paid back" and tap "Paid back" when it returns.
+- **Budgets.** What's left to spend this month, whether you're on pace or too fast, what's safe to spend each day, days left, and a monthly limit for each category with a ring showing how much is used. Weekly and daily limits are optional.
+- **Bills.** Recurring monthly payments as stacked cards with due dates (overdue, due today, days left), split into upcoming and paid, with what's left to pay and the change against last month. A BCA payment with the same amount near the due date marks the bill paid on its own.
 - **BCA balance.** Enter your balance once and Plutus keeps it up to date from captured payments. One tap hides it.
 - **Manual entry.** For cash, with a rupiah keypad that has a `000` key. If you log a payment yourself and the bank notification arrives later, the two merge into one transaction.
 - **Review inbox.** Notifications Plutus can't read and possible duplicates wait here instead of being lost.

@@ -1,5 +1,6 @@
 package com.plutus.money.ui.bills
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -22,8 +24,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -46,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,6 +71,9 @@ import com.plutus.money.ui.rememberNow
 import com.plutus.money.ui.theme.amount
 import kotlinx.coroutines.launch
 import java.time.YearMonth
+import java.time.format.TextStyle
+import java.util.Locale
+import kotlin.math.abs
 
 /** Card colors, close to the brand colors Worthful uses for common Indonesian bills. */
 private val palette = listOf(0xFFE5323B, 0xFF10A37F, 0xFF1F9E4F, 0xFF2F6FDB, 0xFF1D2C8F, 0xFF8E44AD, 0xFFF29B1D, 0xFF3A3A3C)
@@ -84,10 +93,20 @@ fun BillsScreen(padding: PaddingValues) {
     var editing by remember { mutableStateOf<Bill?>(null) }
     var acting by remember { mutableStateOf<Bill?>(null) }
 
+    val ctx = LocalContext.current
+    val prefs = remember { ctx.getSharedPreferences("plutus", Context.MODE_PRIVATE) }
+    var hidden by remember { mutableStateOf(prefs.getBoolean("hideBills", false)) }
+    val prevMonth = month.minusMonths(1)
+    val prevPayments by remember(prevMonth) { dao.billPayments(prevMonth.toString()) }.collectAsState(emptyList())
+    val prevPaidIds = prevPayments.map { it.billId }.toSet()
+
     val paidIds = payments.map { it.billId }.toSet()
+    val settledIds = payments.filter { it.transactionId != null }.map { it.billId }.toSet()
     val total = bills.sumOf { it.amount }
     val paid = bills.filter { it.id in paidIds }.sumOf { it.amount }
-    val rows = bills.sortedWith(compareBy<Bill> { it.id in paidIds }.thenBy { dueDate(it.dueDay, month) })
+    val prevPaid = bills.filter { it.id in prevPaidIds }.sumOf { it.amount }
+    val (done, upcoming) = bills.sortedBy { dueDate(it.dueDay, month) }.partition { it.id in paidIds }
+    fun shown(amount: Long) = if (hidden) "\u2022\u2022\u2022\u2022" else formatAmount(amount)
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
@@ -103,17 +122,36 @@ fun BillsScreen(padding: PaddingValues) {
         }
         item {
             InsetGroup {
-                Column(Modifier.padding(18.dp)) {
-                    Text("Left to pay", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(formatAmount(total - paid), style = MaterialTheme.typography.displaySmall)
-                        Spacer(Modifier.width(10.dp))
-                        if (total > 0) Pill("${paid * 100 / total}% paid", MaterialTheme.colorScheme.primary)
+                Box {
+                    Column(Modifier.padding(18.dp)) {
+                        Text("Left to pay", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(shown(total - paid), style = MaterialTheme.typography.displaySmall)
+                            Spacer(Modifier.width(10.dp))
+                            if (total > 0) Pill("${paid * 100 / total}% paid", Color(0xFF30D158))
+                        }
+                        HorizontalDivider(Modifier.padding(vertical = 10.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                        Stat("Total", shown(total))
+                        Stat("Paid", shown(paid))
+                        if (prevPaid > 0) {
+                            val change = (paid - prevPaid) * 100.0 / prevPaid
+                            val up = change >= 0
+                            Stat(
+                                "vs ${prevMonth.month.getDisplayName(TextStyle.SHORT, Locale.US)}",
+                                (if (up) "\u2191 " else "\u2193 ") + String.format(Locale.US, "%.1f%%", abs(change)),
+                                if (up) MaterialTheme.colorScheme.error else Color(0xFF30D158),
+                            )
+                        }
                     }
-                    HorizontalDivider(Modifier.padding(vertical = 10.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
-                    Stat("Total", formatAmount(total))
-                    Stat("Paid", formatAmount(paid))
-                    Stat("Bills", "${paidIds.count { id -> bills.any { it.id == id } }} of ${bills.size} paid")
+                    Box(
+                        Modifier.align(Alignment.TopEnd).padding(10.dp).size(36.dp).clip(CircleShape).clickable {
+                            hidden = !hidden
+                            prefs.edit().putBoolean("hideBills", hidden).apply()
+                        },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(if (hidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, if (hidden) "Show amounts" else "Hide amounts", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }
@@ -124,8 +162,13 @@ fun BillsScreen(padding: PaddingValues) {
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
             )
         }
-        items(rows, key = { it.id }) { b ->
-            BillCard(b, categories.firstOrNull { it.id == b.categoryId }?.name, billStatus(b.dueDay, month, today, b.id in paidIds)) { acting = b }
+        listOf("Upcoming" to upcoming, "Paid" to done).filter { it.second.isNotEmpty() }.forEach { (label, list) ->
+            item(key = "label-$label") {
+                Text(label.uppercase(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 20.dp, top = 8.dp))
+            }
+            item(key = "stack-$label") {
+                BillStack(list, categories, month, today, settledIds, paidIds, dimmed = label == "Paid") { acting = it }
+            }
         }
     }
 
@@ -156,12 +199,31 @@ fun BillsScreen(padding: PaddingValues) {
     }
 }
 
+private val cardHeight = 76.dp
+private val cardOverlap = 14.dp
+
 @Composable
-private fun BillCard(b: Bill, category: String?, status: BillStatus, onClick: () -> Unit) {
+private fun BillStack(
+    list: List<Bill>, categories: List<com.plutus.money.data.Category>, month: YearMonth, today: java.time.LocalDate,
+    settledIds: Set<Long>, paidIds: Set<Long>, dimmed: Boolean, onClick: (Bill) -> Unit,
+) {
+    val step = cardHeight - cardOverlap
+    Box(Modifier.fillMaxWidth().height(step * list.size + cardOverlap).alpha(if (dimmed) 0.6f else 1f)) {
+        list.forEachIndexed { i, b ->
+            BillCard(
+                b, categories.firstOrNull { it.id == b.categoryId }?.name, billStatus(b.dueDay, month, today, b.id in paidIds), b.id in settledIds,
+                Modifier.offset(y = step * i),
+            ) { onClick(b) }
+        }
+    }
+}
+
+@Composable
+private fun BillCard(b: Bill, category: String?, status: BillStatus, autoSettled: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val paid = status == BillStatus.Paid
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp).alpha(if (paid) 0.55f else 1f).clip(RoundedCornerShape(18.dp))
-            .background(Color(b.color)).clickable(onClick = onClick).padding(14.dp),
+        modifier.fillMaxWidth().padding(horizontal = 16.dp).height(cardHeight).clip(RoundedCornerShape(20.dp))
+            .background(Color(b.color)).clickable(onClick = onClick).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.95f)), contentAlignment = Alignment.Center) {
@@ -169,7 +231,10 @@ private fun BillCard(b: Bill, category: String?, status: BillStatus, onClick: ()
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(b.name, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(b.name, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (autoSettled) Icon(Icons.Filled.Bolt, "Paid automatically", Modifier.padding(start = 4.dp).size(14.dp), tint = Color.White)
+            }
             Text(category ?: "Due on the ${ordinal(b.dueDay)}", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f))
         }
         Column(horizontalAlignment = Alignment.End) {
@@ -195,10 +260,10 @@ private fun BillCard(b: Bill, category: String?, status: BillStatus, onClick: ()
 private fun ordinal(n: Int) = "$n" + if (n in 11..13) "th" else when (n % 10) { 1 -> "st"; 2 -> "nd"; 3 -> "rd"; else -> "th" }
 
 @Composable
-private fun Stat(label: String, value: String) {
+private fun Stat(label: String, value: String, color: Color = Color.Unspecified) {
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-        Text(value, style = MaterialTheme.typography.bodyMedium.amount.copy(fontWeight = FontWeight.SemiBold))
+        Text(value, style = MaterialTheme.typography.bodyMedium.amount.copy(fontWeight = FontWeight.SemiBold), color = color)
     }
 }
 
