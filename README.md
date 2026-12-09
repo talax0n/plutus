@@ -10,7 +10,7 @@ Plutus reads the payment notifications from myBCA and BCA mobile, turns each one
 ![Kotlin 2.2](https://img.shields.io/badge/Kotlin-2.2-7F52FF?logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)
 ![Room](https://img.shields.io/badge/Storage-Room%20(SQLite)-003B57?logo=sqlite&logoColor=white)
-![No internet permission](https://img.shields.io/badge/Network-none-success)
+[![Latest release](https://img.shields.io/github/v/release/talax0n/plutus?label=Download&logo=android)](https://github.com/talax0n/plutus/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 </div>
@@ -64,7 +64,7 @@ flowchart LR
 
 ## Privacy
 
-- The app has no `INTERNET` permission, so it cannot send data anywhere.
+- Your money data never leaves the phone. The only network request Plutus makes is a check of this repo's latest GitHub release, at most every 6 hours, and it sends nothing about you. Settings → Updates → Check for updates turns that off too.
 - Data lives in a local Room database. Android cloud backup is turned off (`allowBackup="false"`).
 - Notification access is only used for the two BCA packages. Every other notification is ignored before anything is read.
 
@@ -72,7 +72,12 @@ flowchart LR
 
 ### Install
 
-There are no prebuilt releases yet, so build the APK from source as shown below and install it with `adb install app-release.apk`.
+1. Download `plutus-x.y.z.apk` from the [latest release](https://github.com/talax0n/plutus/releases/latest) on your phone.
+2. Open it and allow your browser to install unknown apps when Android asks.
+
+### Updates
+
+When a new release is published, Overview shows a "Plutus x.y.z is available" banner. Tap it, read what changed, then tap **Download** and open the APK to update in place. Your data stays. If you'd rather keep Plutus fully offline, turn off the update check and track releases with [Obtainium](https://github.com/ImranR98/Obtainium) using `https://github.com/talax0n/plutus`.
 
 ### Set up on the phone
 
@@ -101,6 +106,16 @@ keyAlias=...
 keyPassword=...
 ```
 
+## Releasing
+
+Releases are signed on the maintainer's machine. The signing key never leaves it, so every release installs as an update over the previous one.
+
+```bash
+scripts/release.sh 1.1.0 "What changed, in a line or two"
+```
+
+The script refuses to run without `keystore/keystore.properties`, with uncommitted changes, or from a branch other than `main`. It bumps `versionCode` and `versionName`, runs the tests, builds and signs the APK, then tags and pushes `v1.1.0` and attaches `plutus-1.1.0.apk` to a GitHub release. Installed copies pick it up on their next check.
+
 ## Tech stack
 
 | Layer | Choice |
@@ -110,13 +125,14 @@ keyPassword=...
 | Storage | Room 2.7 with KSP, auto-migrations, exported schemas in `app/schemas` |
 | Capture | `NotificationListenerService`, `TYPE_APPLICATION_OVERLAY` window for the quick-tag sheet |
 | Build | Android Gradle Plugin 8.11, min SDK 26, target SDK 36 |
-| Tests | JUnit 4, 69 JVM unit tests for parsing, dedup, periods, pace, trends, bills and backups |
+| Tests | JUnit 4, 77 JVM unit tests for parsing, dedup, periods, pace, trends, bills, backups and update checks |
 
 ## Project structure
 
 ```
 app/src/main/java/com/plutus/money/
 ├── capture/   Notification listener, source filter, listener health
+├── update/    GitHub release check and version comparison
 ├── domain/    Pure logic: parser, dedup decision, periods, pace, trend, bills
 ├── data/      Room entities, DAO, database, ingestor, seed, backup encode/decode
 └── ui/

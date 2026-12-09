@@ -84,6 +84,14 @@ import com.plutus.money.ui.rememberResumeCount
 import com.plutus.money.ui.theme.amount
 import kotlinx.coroutines.launch
 import java.time.Duration
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material3.AlertDialog
+import androidx.compose.runtime.LaunchedEffect
+import com.plutus.money.BuildConfig
+import com.plutus.money.update.Release
+import com.plutus.money.update.Updates
 import java.time.YearMonth
 import com.plutus.money.domain.savingsRate
 import com.plutus.money.ui.MonthPicker
@@ -189,6 +197,21 @@ fun HomeScreen(
         }
     }
     val t = tiles()
+    var update by remember { mutableStateOf<Release?>(null) }
+    var showUpdate by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { update = Updates.available(ctx, BuildConfig.VERSION_NAME) }
+    update?.let { u ->
+        if (showUpdate) AlertDialog(
+            onDismissRequest = { showUpdate = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = { Text("Plutus ${u.version}") },
+            text = { Text(u.notes.ifBlank { "A new version is available." }, style = MaterialTheme.typography.bodyMedium) },
+            confirmButton = {
+                TextButton(onClick = { showUpdate = false; ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u.apkUrl))) }) { Text("Download") }
+            },
+            dismissButton = { TextButton(onClick = { Updates.skip(ctx, u.version); update = null; showUpdate = false }) { Text("Skip this version") } },
+        )
+    }
     val spentShownMonth = spent.getValue(Period.MONTHLY)
 
     if (editingBalance) AmountDialog("Current BCA balance", balance?.coerceAtLeast(0), allowClear = false, onDismiss = { editingBalance = false }) { v ->
@@ -207,6 +230,7 @@ fun HomeScreen(
                 MonthPicker(shown, current) { monthKey = it.toString() }
             }
         }
+        update?.let { u -> item { Banner(Icons.Outlined.SystemUpdate, "Plutus ${u.version} is available. Tap to update.", { showUpdate = true }, warn = false) } }
         captureState?.let { msg -> item { Banner(Icons.Outlined.NotificationsOff, msg, onFixCapture) } }
         if (reviewCount > 0) item { Banner(Icons.Outlined.ReportProblem, "$reviewCount item${if (reviewCount > 1) "s" else ""} need${if (reviewCount == 1) "s" else ""} review", onReview) }
 
@@ -518,15 +542,17 @@ fun CategoryRow(name: String, icon: String, spent: Long, limit: Long?, onClick: 
 }
 
 @Composable
-private fun Banner(icon: ImageVector, text: String, onClick: () -> Unit) {
+private fun Banner(icon: ImageVector, text: String, onClick: () -> Unit, warn: Boolean = true) {
+    val bg = if (warn) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer
+    val fg = if (warn) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.errorContainer).clickable(onClick = onClick).padding(14.dp),
+            .background(bg).clickable(onClick = onClick).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.onErrorContainer)
+        Icon(icon, null, tint = fg)
         Spacer(Modifier.width(12.dp))
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.weight(1f))
-        Icon(Icons.AutoMirrored.Outlined.ArrowForwardIos, null, Modifier.height(13.dp), tint = MaterialTheme.colorScheme.onErrorContainer)
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = fg, modifier = Modifier.weight(1f))
+        Icon(Icons.AutoMirrored.Outlined.ArrowForwardIos, null, Modifier.height(13.dp), tint = fg)
     }
 }

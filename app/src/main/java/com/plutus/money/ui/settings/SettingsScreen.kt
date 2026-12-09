@@ -2,6 +2,11 @@ package com.plutus.money.ui.settings
 
 import android.content.ComponentName
 import android.content.Context
+import androidx.compose.material3.Switch
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.SystemUpdate
+import com.plutus.money.update.Updates
+import com.plutus.money.BuildConfig
 import com.plutus.money.ui.quick.QuickTag
 import androidx.compose.material.icons.outlined.Layers
 import android.content.Intent
@@ -143,6 +148,29 @@ fun SettingsScreen(padding: PaddingValues, onCategories: () -> Unit, onReview: (
             Item(Icons.Outlined.Upload, Color(0xFF0A84FF), "Export backup", "Save everything to a file you choose") { exporter.launch("plutus-backup-${LocalDate.now()}.json") }
             GroupDivider(start = 56)
             Item(Icons.Outlined.Download, Color(0xFF8E8E93), "Import backup", "Replace all data with a backup file") { startImport() }
+        }
+
+        GroupHeader("Updates")
+        InsetGroup {
+            var auto by remember { mutableStateOf(Updates.enabled(ctx)) }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)).background(Color(0xFF30D158)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.SystemUpdate, null, Modifier.size(18.dp), tint = Color.White)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Check for updates", style = MaterialTheme.typography.bodyLarge)
+                    Text("Asks GitHub for the latest release every few hours. Nothing else leaves your phone.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(auto, { auto = it; Updates.setEnabled(ctx, it) })
+            }
+            GroupDivider(start = 56)
+            Item(Icons.Outlined.Info, Color(0xFF8E8E93), "Version ${BuildConfig.VERSION_NAME}", "Tap to check now") {
+                scope.launch {
+                    val r = Updates.available(ctx, BuildConfig.VERSION_NAME, force = true)
+                    if (r == null) toast("You're on the latest version") else ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(r.apkUrl)))
+                }
+            }
         }
     }
 }
