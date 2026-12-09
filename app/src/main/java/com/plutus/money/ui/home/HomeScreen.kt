@@ -66,6 +66,11 @@ import com.plutus.money.data.CategorySpend
 import com.plutus.money.domain.Pace
 import com.plutus.money.domain.Period
 import com.plutus.money.domain.cumulativeDaily
+import com.plutus.money.domain.OVER
+import com.plutus.money.domain.dailyTotals
+import com.plutus.money.domain.dayLevel
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.aspectRatio
 import com.plutus.money.domain.dailyAllowance
 import com.plutus.money.domain.pace
 import com.plutus.money.domain.percentChange
@@ -158,6 +163,7 @@ fun HomeScreen(
     val incomePrev by remember(prevMonth) { dao.incomeBetween(prevMonth.first, prevMonth.second) }.collectAsState(0L)
     val spentPrev by remember(prevMonth) { dao.spentBetween(prevMonth.first, prevMonth.second) }.collectAsState(0L)
     val bills by remember { dao.bills() }.collectAsState(emptyList())
+    val monthPts by remember(shownMonth) { dao.spendPoints(shownMonth.first, shownMonth.second) }.collectAsState(emptyList())
     val billsPaid by remember(shown) { dao.billPayments(shown.toString()) }.collectAsState(emptyList())
     val spent = Period.entries.associateWith { p -> val x = ranges.getValue(p); remember(x) { dao.spentBetween(x.first, x.second) }.collectAsState(0L).value }
     val income by remember(r) { dao.incomeBetween(r.first, r.second) }.collectAsState(0L)
@@ -293,6 +299,14 @@ fun HomeScreen(
                 Spacer(Modifier.height(8.dp))
                 TrendChart(cur.take(dayIndex + 1), prev, trendDays, t.pinkInk, Modifier.fillMaxWidth().height(90.dp))
             }
+        }
+
+        item {
+            SpendingCalendar(
+                shown, today, monthPts, now.zone,
+                dailyShare = if (monthly > 0) monthly / shown.lengthOfMonth() else 0,
+                tint = t.peachInk, background = t.beige,
+            )
         }
 
         item {
@@ -450,6 +464,84 @@ private fun Hero(t: Tiles, period: Period, spent: Long, limit: Long?, daysLeft: 
             Text(if (left >= 0) "${if (ended) "Left over" else "Left to spend"} · $tail" else "Over budget · $tail", style = MaterialTheme.typography.bodyMedium, color = dim)
             Text(formatAmount(kotlin.math.abs(left)), style = MaterialTheme.typography.displayMedium, color = if (left < 0) MaterialTheme.colorScheme.error else t.onHero)
             Text("${formatCompact(spent)} spent · ${formatCompact(limit)} budget", style = MaterialTheme.typography.bodySmall, color = dim)
+        }
+    }
+}
+
+/** Worthful-style month grid: one square per day, shaded by spending against the even daily share of the budget. */
+@Composable
+private fun SpendingCalendar(
+    month: YearMonth, today: java.time.LocalDate, points: List<com.plutus.money.domain.SpendPoint>, zone: java.time.ZoneId,
+    dailyShare: Long, tint: Color, background: Color,
+) {
+    val totals = remember(points, month) { dailyTotals(points, month, zone) }
+    val counts = remember(points, month) {
+        IntArray(month.lengthOfMonth()).also { c -> points.forEach { p -> java.time.Instant.ofEpochMilli(p.occurredAt).atZone(zone).toLocalDate().takeIf { YearMonth.from(it) == month }?.let { c[it.dayOfMonth - 1]++ } } }
+    }
+    val busiest = totals.maxOrNull() ?: 0
+    var selected by remember(month) { mutableStateOf(if (YearMonth.from(today) == month) today.dayOfMonth else null) }
+    val over = MaterialTheme.colorScheme.error
+    val empty = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+    Tile(background, Modifier.padding(horizontal = 16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Spending calendar", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            if (dailyShare > 0) Text("${formatCompact(dailyShare)} / day share", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth()) {
+            listOf("M", "T", "W", "T", "F", "S", "S").forEach {
+                Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        val lead = month.atDay(1).dayOfWeek.value - 1
+        val cells = lead + month.lengthOfMonth()
+        (0 until (cells + 6) / 7).forEach { week ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                (0 until 7).forEach { col ->
+                    val day = week * 7 + col - lead + 1
+                    Box(Modifier.weight(1f).aspectRatio(1f)) {
+                        if (day in 1..month.lengthOfMonth()) {
+                            val date = month.atDay(day)
+                            val future = date.isAfter(today)
+                            val level = dayLevel(totals[day - 1], dailyShare, busiest)
+                            val fill = when {
+                                future -> Color.Transparent
+                                level == 0 -> empty
+                                level == OVER -> over.copy(alpha = 0.85f)
+                                else -> tint.copy(alpha = 0.25f + 0.25f * level)
+                            }
+                            val strong = level >= 2
+                            Box(
+                                Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)).background(fill)
+                                    .then(if (selected == day) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, RoundedCornerShape(7.dp)) else Modifier)
+                                    .then(if (future) Modifier.border(1.dp, empty, RoundedCornerShape(7.dp)) else Modifier)
+                                    .clickable(enabled = !future) { selected = day },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    "$day", style = MaterialTheme.typography.labelSmall,
+                                    color = when { future -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f); strong -> Color.White; else -> MaterialTheme.colorScheme.onSurface },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        selected?.let { d ->
+            val date = month.atDay(d)
+            val label = date.format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.US))
+            val n = counts[d - 1]
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                Text(
+                    if (n == 0) "Nothing spent" else "${formatAmount(totals[d - 1])} · $n payment${if (n > 1) "s" else ""}",
+                    style = MaterialTheme.typography.labelLarge.amount,
+                    color = if (dayLevel(totals[d - 1], dailyShare, busiest) == OVER) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
     }
 }
