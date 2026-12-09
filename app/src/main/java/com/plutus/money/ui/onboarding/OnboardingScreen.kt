@@ -19,8 +19,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import com.plutus.money.AppGraph
 import com.plutus.money.capture.ListenerHealth
 import com.plutus.money.domain.Period
+import com.plutus.money.ui.InsetGroup
+import com.plutus.money.ui.LargeTitle
 import com.plutus.money.ui.formatRupiah
 import com.plutus.money.ui.rememberResumeCount
 import com.plutus.money.ui.settings.openAutostart
@@ -62,19 +62,19 @@ fun OnboardingScreen() {
     val budget = text.toLongOrNull() ?: 0L
     val restore = rememberBackupImport()
 
-    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Spacer(Modifier.height(12.dp))
-        Text("Welcome to Plutus", style = MaterialTheme.typography.headlineMedium)
+    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        LargeTitle("Welcome to Plutus")
         Text(
             "Plutus records your BCA payments as they happen and shows how much you can still spend today, this week and this month. Three quick steps.",
             style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 20.dp),
         )
 
         Step(1, "Let Plutus read BCA notifications", "Plutus only reads myBCA and BCA mobile notifications, and nothing leaves your phone.", done = granted) {
-            FilledTonalButton(onClick = { openNotificationAccess(ctx) }) { Text(if (granted) "Granted" else "Open settings") }
+            FilledTonalButton(onClick = { openNotificationAccess(ctx) }, shape = CircleShape) { Text(if (granted) "Granted" else "Open settings") }
         }
         Step(2, "Keep it running", "Xiaomi stops background apps. Turn on Autostart for Plutus, then in App info → Battery saver choose \"No restrictions\".", done = autostartOpened) {
-            FilledTonalButton(onClick = { autostartOpened = true; openAutostart(ctx) }) { Text("Open autostart") }
+            FilledTonalButton(onClick = { autostartOpened = true; openAutostart(ctx) }, shape = CircleShape) { Text("Open autostart") }
         }
         Step(3, "Set your monthly budget", "How much do you want to spend in a month? You can change it any time.", done = budget > 0) {
             OutlinedTextField(
@@ -85,14 +85,15 @@ fun OnboardingScreen() {
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
             )
         }
 
         Button(
             onClick = { scope.launch { AppGraph.dao.setBudget(Period.MONTHLY, null, budget) } },
             enabled = budget > 0,
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(52.dp),
+            shape = CircleShape,
         ) { Text("Start tracking") }
         TextButton(onClick = restore, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Restore from a backup instead") }
     }
@@ -100,7 +101,7 @@ fun OnboardingScreen() {
 
 @Composable
 private fun Step(n: Int, title: String, body: String, done: Boolean, action: @Composable () -> Unit) {
-    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+    InsetGroup {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(shape = CircleShape, color = if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.size(28.dp)) {

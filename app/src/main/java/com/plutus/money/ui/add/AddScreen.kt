@@ -1,6 +1,16 @@
 package com.plutus.money.ui.add
 
+import com.plutus.money.ui.Segmented
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
@@ -25,18 +36,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -119,29 +125,23 @@ fun AddScreen(editId: Long?, fromCaptureId: Long? = null, onDone: () -> Unit) {
         onDone()
     }
 
-    Column(Modifier.fillMaxSize().navigationBarsPadding()) {
-        TopAppBar(
-            title = { Text(if (editId == null) "Add transaction" else "Edit transaction") },
-            navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.Outlined.Close, "Close") } },
-            actions = {
-                if (editId != null) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Outlined.DeleteOutline, "Delete") }
-            },
-        )
-
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            listOf(Direction.OUT to "Money out", Direction.IN to "Money in").forEachIndexed { i, (d, label) ->
-                SegmentedButton(
-                    selected = direction == d,
-                    onClick = { if (!captured) { direction = d; categoryId = null } },
-                    enabled = !captured || direction == d,
-                    shape = SegmentedButtonDefaults.itemShape(i, 2),
-                ) { Text(label) }
-            }
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
+            IconButton(onClick = onDone, modifier = Modifier.align(Alignment.CenterStart)) { Icon(Icons.Outlined.Close, "Close") }
+            Text(if (editId == null) "Add transaction" else "Edit transaction", style = MaterialTheme.typography.titleMedium)
+            if (editId != null) IconButton(onClick = { confirmDelete = true }, modifier = Modifier.align(Alignment.CenterEnd)) { Icon(Icons.Outlined.DeleteOutline, "Delete") }
         }
+
+        Segmented(
+            listOf(Direction.OUT to "Money out", Direction.IN to "Money in"), direction,
+            { if (!captured) { direction = it; categoryId = null } },
+            Modifier.padding(horizontal = 16.dp),
+            enabled = { !captured || direction == it },
+        )
 
         Text(
             formatRupiah(amount),
-            style = MaterialTheme.typography.displayMedium.copy(fontSize = 44.sp).amount,
+            style = MaterialTheme.typography.displayLarge,
             color = if (amount == 0L) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
@@ -160,25 +160,33 @@ fun AddScreen(editId: Long?, fromCaptureId: Long? = null, onDone: () -> Unit) {
             ) { Text("Not the same payment? Split them") }
         }
 
-        LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             items(shown, key = { it.id }) { c ->
-                FilterChip(
-                    selected = c.id == categoryId,
-                    onClick = { categoryId = if (categoryId == c.id) null else c.id },
-                    label = { Text(c.name) },
-                    leadingIcon = { CategoryBadge(c.icon, size = 22) },
-                )
+                val selected = c.id == categoryId
+                Column(
+                    Modifier.width(68.dp).clip(RoundedCornerShape(12.dp)).clickable { categoryId = if (selected) null else c.id }.padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(Modifier.size(52.dp).then(if (selected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier).padding(4.dp), contentAlignment = Alignment.Center) {
+                        CategoryBadge(c.icon, size = 44)
+                    }
+                    Text(
+                        c.name, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
 
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = note, onValueChange = { note = it.take(80) }, placeholder = { Text("Note (optional)") },
-                singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp),
+                singleLine = true, modifier = Modifier.weight(1f), shape = CircleShape,
             )
             Spacer(Modifier.size(8.dp))
             AssistChip(
                 onClick = { showDate = true },
+                shape = CircleShape,
                 label = { Text(LocalDate.ofEpochDay(date).let { if (it == LocalDate.now()) "Today" else it.format(DateTimeFormatter.ofPattern("d MMM", Locale.US)) }) },
                 leadingIcon = { Icon(Icons.Outlined.CalendarToday, null, Modifier.size(18.dp)) },
             )
@@ -192,8 +200,8 @@ fun AddScreen(editId: Long?, fromCaptureId: Long? = null, onDone: () -> Unit) {
         Button(
             onClick = { save() },
             enabled = amount > 0,
-            modifier = Modifier.fillMaxWidth().padding(16.dp).height(56.dp),
-            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp).height(52.dp),
+            shape = CircleShape,
         ) { Text(if (editId == null) "Save" else "Save changes") }
     }
 
@@ -219,6 +227,7 @@ fun AddScreen(editId: Long?, fromCaptureId: Long? = null, onDone: () -> Unit) {
 
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = { Text("Delete this transaction?") },
         text = { Text(if (captured) "It won't be captured again from the same notification." else "This can't be undone.") },
         confirmButton = { TextButton(onClick = { scope.launch { dao.deleteTransaction(editId!!); onDone() } }) { Text("Delete") } },
@@ -241,7 +250,7 @@ private fun Keypad(onDigit: (String) -> Unit, onBackspace: () -> Unit) {
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             if (key == "⌫") Icon(Icons.AutoMirrored.Outlined.Backspace, "Delete digit")
-                            else Text(key, style = MaterialTheme.typography.titleLarge.amount)
+                            else Text(key, fontSize = 28.sp, style = MaterialTheme.typography.titleLarge.amount)
                         }
                     }
                 }
@@ -249,3 +258,4 @@ private fun Keypad(onDigit: (String) -> Unit, onBackspace: () -> Unit) {
         }
     }
 }
+

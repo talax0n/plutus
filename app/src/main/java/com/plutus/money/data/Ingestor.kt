@@ -14,18 +14,22 @@ import java.time.Instant
 class Ingestor(private val db: PlutusDb) {
     private val dao = db.dao()
 
-    suspend fun ingest(pkg: String, key: String, title: String?, text: String?, postedAt: Instant) = db.withTransaction {
+    /** Returns the id of a transaction this notification newly created, or null if it was a repost, a pair, a manual match or not a payment. */
+    suspend fun ingest(pkg: String, key: String, title: String?, text: String?, postedAt: Instant): Long? = db.withTransaction {
         val raw = listOfNotNull(title, text).joinToString("\n")
         when (val parsed = parseBca(title, text)) {
-            ParseResult.NotTransaction -> Unit
-            ParseResult.Unrecognized -> if (dao.captureCount(pkg, key, raw, postedAt.toEpochMilli()) == 0) {
-                dao.insertCapture(CapturedNotification(packageName = pkg, key = key, postedAt = postedAt.toEpochMilli(), rawText = raw, status = CaptureStatus.NEEDS_REVIEW))
+            ParseResult.NotTransaction -> null
+            ParseResult.Unrecognized -> {
+                if (dao.captureCount(pkg, key, raw, postedAt.toEpochMilli()) == 0) {
+                    dao.insertCapture(CapturedNotification(packageName = pkg, key = key, postedAt = postedAt.toEpochMilli(), rawText = raw, status = CaptureStatus.NEEDS_REVIEW))
+                }
+                null
             }
             is ParseResult.Txn -> ingestTxn(pkg, key, raw, postedAt, parsed)
         }
     }
 
-    private suspend fun ingestTxn(pkg: String, key: String, raw: String, postedAt: Instant, p: ParseResult.Txn) {
+    private suspend fun ingestTxn(pkg: String, key: String, raw: String, postedAt: Instant, p: ParseResult.Txn): Long? {
         val at = postedAt.toEpochMilli()
         val window = Duration.ofHours(2).toMillis()
         val priors = dao.priorCaptures(pkg, key, at - window, at + window).mapNotNull { n ->
@@ -42,12 +46,13 @@ class Ingestor(private val db: PlutusDb) {
 
         fun linked(txnId: Long) = CapturedNotification(packageName = pkg, key = key, postedAt = at, rawText = raw, transactionId = txnId, status = CaptureStatus.LINKED)
 
-        when (val d = decide(capture, priors, manuals)) {
-            Decision.Ignore -> Unit
-            is Decision.LinkTo -> dao.insertCapture(linked(d.transactionId))
+        return when (val d = decide(capture, priors, manuals)) {
+            Decision.Ignore -> null
+            is Decision.LinkTo -> { dao.insertCapture(linked(d.transactionId)); null }
             is Decision.LinkManual -> {
                 dao.transaction(d.transactionId)?.let { dao.update(it.copy(bankCategory = p.bankCategory, sourceApp = pkg, rawText = raw)) }
                 dao.insertCapture(linked(d.transactionId))
+                null
             }
             is Decision.Create -> {
                 val categoryId = p.bankCategory?.let { dao.ruleFor(normalizeBankCategory(it)) }
@@ -57,6 +62,7 @@ class Ingestor(private val db: PlutusDb) {
                     possibleDuplicate = d.possibleDuplicate,
                 ))
                 dao.insertCapture(linked(id))
+                id
             }
         }
     }

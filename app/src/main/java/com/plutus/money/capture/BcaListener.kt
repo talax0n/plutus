@@ -9,6 +9,8 @@ import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 import com.plutus.money.AppGraph
 import com.plutus.money.BuildConfig
+import com.plutus.money.domain.shouldPrompt
+import com.plutus.money.ui.quick.QuickTag
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -37,8 +39,12 @@ class BcaListener : NotificationListenerService() {
         val text = notificationBody(extras.getCharSequence(Notification.EXTRA_BIG_TEXT), extras.getCharSequence(Notification.EXTRA_TEXT))
         if (text == null && title.isNullOrBlank()) return // group summaries; a title-only alert still goes to the parser
         scope.launch {
-            runCatching { AppGraph.ingestor.ingest(sbn.packageName, sbn.key, title, text, Instant.ofEpochMilli(sbn.postTime)) }
+            val posted = Instant.ofEpochMilli(sbn.postTime)
+            runCatching { AppGraph.ingestor.ingest(sbn.packageName, sbn.key, title, text, posted) }
                 .onFailure { Log.e("Plutus", "ingest failed", it) }
+                .getOrNull()
+                ?.takeIf { shouldPrompt(posted, Instant.now()) }
+                ?.let { QuickTag.show(this@BcaListener, it) }
         }
     }
 

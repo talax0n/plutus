@@ -1,6 +1,17 @@
 package com.plutus.money.ui.transactions
 
+import com.plutus.money.ui.Segmented
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
+import com.plutus.money.ui.GroupDivider
+import com.plutus.money.ui.InsetGroup
+import com.plutus.money.ui.LargeTitle
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,13 +23,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -75,25 +82,25 @@ fun TransactionsScreen(padding: PaddingValues, onOpen: (Long) -> Unit) {
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 88.dp)) {
         item {
-            Text("Transactions", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 12.dp))
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                listOf(Period.DAILY to "Day", Period.WEEKLY to "Week", Period.MONTHLY to "Month").forEachIndexed { i, (p, label) ->
-                    SegmentedButton(selected = period == p, onClick = { period = p; offset = 0 }, shape = SegmentedButtonDefaults.itemShape(i, 3)) { Text(label) }
-                }
-            }
+            LargeTitle("Transactions")
+            Segmented(
+                listOf(Period.DAILY to "Day", Period.WEEKLY to "Week", Period.MONTHLY to "Month"), period,
+                { period = it; offset = 0 },
+                Modifier.padding(horizontal = 16.dp),
+            )
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { offset++ }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "Previous") }
-                Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
                 IconButton(onClick = { offset-- }, enabled = offset > 0) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Next") }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Out ${formatRupiah(out)}", style = MaterialTheme.typography.bodyMedium.amount)
                 Text("In ${formatRupiah(inn)}", style = MaterialTheme.typography.bodyMedium.amount, color = MaterialTheme.colorScheme.primary)
             }
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { FilterChip(selected = categoryFilter == null, onClick = { categoryFilter = null }, label = { Text("All") }) }
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item { FilterPill("All", categoryFilter == null) { categoryFilter = null } }
                 items(categories, key = { it.id }) { c ->
-                    FilterChip(selected = categoryFilter == c.id, onClick = { categoryFilter = if (categoryFilter == c.id) null else c.id }, label = { Text(c.name) })
+                    FilterPill(c.name, categoryFilter == c.id) { categoryFilter = if (categoryFilter == c.id) null else c.id }
                 }
             }
         }
@@ -102,15 +109,31 @@ fun TransactionsScreen(padding: PaddingValues, onOpen: (Long) -> Unit) {
         }
         byDay.forEach { (day, list) ->
             item(key = "h$day") {
-                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(dayLabel(day), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 16.dp, bottom = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(dayLabel(day).uppercase(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
                         "-" + formatRupiah(list.filter { it.direction == Direction.OUT }.sumOf { it.amount }),
-                        style = MaterialTheme.typography.labelLarge.amount, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall.amount, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            items(list, key = { it.id }) { TxnItem(it) { onOpen(it.id) } }
+            item(key = "g$day") {
+                InsetGroup {
+                    list.forEachIndexed { i, row ->
+                        if (i > 0) GroupDivider(start = 64)
+                        TxnItem(row) { onOpen(row.id) }
+                    }
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Text(
+        label, style = MaterialTheme.typography.labelLarge, color = if (selected) scheme.onPrimary else scheme.onSurface,
+        modifier = Modifier.clip(CircleShape).background(if (selected) scheme.primary else scheme.surfaceContainerHigh).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 7.dp),
+    )
 }

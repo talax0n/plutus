@@ -2,7 +2,15 @@ package com.plutus.money.ui.categories
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import com.plutus.money.ui.GroupDivider
+import com.plutus.money.ui.InsetGroup
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,22 +20,20 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -47,7 +53,6 @@ import com.plutus.money.ui.CategoryBadge
 import com.plutus.money.ui.pickableIcons
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CategoriesScreen(onBack: () -> Unit) {
     val dao = AppGraph.dao
@@ -57,19 +62,38 @@ fun CategoriesScreen(onBack: () -> Unit) {
     var editing by remember { mutableStateOf<Category?>(null) }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Categories") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") } }) },
-        floatingActionButton = { FloatingActionButton(onClick = { editing = Category(name = "", icon = "other", kind = CategoryKind.EXPENSE) }) { Icon(Icons.Outlined.Add, "Add category") } },
+        topBar = {
+            Box(Modifier.fillMaxWidth().statusBarsPadding().height(48.dp), contentAlignment = Alignment.Center) {
+                IconButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart)) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "Back") }
+                Text("Categories", style = MaterialTheme.typography.titleMedium)
+            }
+        },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = { editing = Category(name = "", icon = "other", kind = CategoryKind.EXPENSE) },
+                shape = CircleShape, containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
+            ) { Icon(Icons.Outlined.Add, "Add category") }
+        },
     ) { padding ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 96.dp)) {
-            items(categories, key = { it.id }) { c ->
-                ListItem(
-                    headlineContent = { Text(c.name) },
-                    supportingContent = {
-                        Text(listOfNotNull(if (c.kind == CategoryKind.EXPENSE) "Spending" else "Income", "Not counted as spending".takeIf { c.excludeFromSpending }).joinToString(" · "))
-                    },
-                    leadingContent = { CategoryBadge(c.icon) },
-                    modifier = Modifier.clickable { editing = c },
-                )
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding() + 8.dp, bottom = 96.dp)) {
+            item {
+                InsetGroup {
+                    categories.forEachIndexed { i, c ->
+                        if (i > 0) GroupDivider(start = 64)
+                        Row(Modifier.fillMaxWidth().clickable { editing = c }.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                            CategoryBadge(c.icon)
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(c.name, style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    listOfNotNull(if (c.kind == CategoryKind.EXPENSE) "Spending" else "Income", "Not counted as spending".takeIf { c.excludeFromSpending }).joinToString(" · "),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
             }
         }
     }
@@ -81,17 +105,18 @@ fun CategoriesScreen(onBack: () -> Unit) {
         var exclude by remember(c) { mutableStateOf(c.excludeFromSpending) }
         AlertDialog(
             onDismissRequest = { editing = null },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { Text(if (c.id == 0L) "New category" else "Edit category") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(name, { name = it.take(30) }, label = { Text("Name") }, singleLine = true)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(kind == CategoryKind.EXPENSE, { kind = CategoryKind.EXPENSE }, label = { Text("Spending") })
-                        FilterChip(kind == CategoryKind.INCOME, { kind = CategoryKind.INCOME }, label = { Text("Income") })
+                        FilterChip(kind == CategoryKind.EXPENSE, { kind = CategoryKind.EXPENSE }, shape = CircleShape, label = { Text("Spending") })
+                        FilterChip(kind == CategoryKind.INCOME, { kind = CategoryKind.INCOME }, shape = CircleShape, label = { Text("Income") })
                     }
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(pickableIcons) { key ->
-                            FilterChip(icon == key, { icon = key }, label = { CategoryBadge(key, size = 28) })
+                            FilterChip(icon == key, { icon = key }, shape = CircleShape, label = { CategoryBadge(key, size = 28) })
                         }
                     }
                     if (kind == CategoryKind.EXPENSE) Row(Modifier.fillMaxWidth().clickable { exclude = !exclude }, verticalAlignment = Alignment.CenterVertically) {

@@ -36,6 +36,10 @@ import com.plutus.money.domain.periodRange
 import com.plutus.money.ui.BudgetBar
 import com.plutus.money.ui.CategoryBadge
 import com.plutus.money.ui.SectionTitle
+import com.plutus.money.ui.GroupDivider
+import com.plutus.money.ui.InsetGroup
+import com.plutus.money.ui.LargeTitle
+import com.plutus.money.ui.home.CategoryRow
 import com.plutus.money.ui.formatRupiah
 import com.plutus.money.ui.rememberNow
 import com.plutus.money.ui.theme.amount
@@ -64,16 +68,18 @@ fun BudgetsScreen(padding: PaddingValues) {
     fun limitOf(p: Period, c: Long?) = budgets.firstOrNull { it.period == p && it.categoryId == c }?.limit
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp)) {
-        item { Text("Budgets", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 20.dp, top = 16.dp)) }
+        item { LargeTitle("Budgets") }
         item { SectionTitle("Overall") }
-        listOf(Period.MONTHLY to "Monthly", Period.WEEKLY to "Weekly", Period.DAILY to "Daily").forEach { (p, label) ->
-            item {
+        item { InsetGroup {
+        listOf(Period.MONTHLY to "Monthly", Period.WEEKLY to "Weekly", Period.DAILY to "Daily").forEachIndexed { i, (p, label) ->
+            run {
+                if (i > 0) GroupDivider()
                 val limit = limitOf(p, null)
                 BudgetRow(
                     title = label,
                     subtitle = when {
                         limit != null -> null
-                        p == Period.DAILY -> "Not set · Home uses what's left of the month ÷ days left"
+                        p == Period.DAILY -> "Auto · what's left this month ÷ days left"
                         p == Period.WEEKLY -> "Not set"
                         else -> "Required"
                     },
@@ -81,13 +87,17 @@ fun BudgetsScreen(padding: PaddingValues) {
                 ) { editing = Editing(p, null, "$label budget", limit, required = p == Period.MONTHLY) }
             }
         }
+        } }
         item { SectionTitle("Categories · monthly") }
-        items(categories.filter { it.kind == CategoryKind.EXPENSE && !it.excludeFromSpending }, key = { it.id }) { c ->
-            val limit = limitOf(Period.MONTHLY, c.id)
-            BudgetRow(c.name, if (limit == null) "No limit" else null, byCategory.firstOrNull { it.categoryId == c.id }?.total ?: 0L, limit, c.icon) {
-                editing = Editing(Period.MONTHLY, c.id, "${c.name} monthly limit", limit, required = false)
+        item { InsetGroup {
+            categories.filter { it.kind == CategoryKind.EXPENSE && !it.excludeFromSpending }.forEachIndexed { i, c ->
+                if (i > 0) GroupDivider(start = 68)
+                val limit = limitOf(Period.MONTHLY, c.id)
+                CategoryRow(c.name, c.icon, byCategory.firstOrNull { it.categoryId == c.id }?.total ?: 0L, limit) {
+                    editing = Editing(Period.MONTHLY, c.id, "${c.name} monthly limit", limit, required = false)
+                }
             }
-        }
+        } }
     }
 
     editing?.let { e ->
@@ -106,7 +116,7 @@ fun BudgetsScreen(padding: PaddingValues) {
 
 @Composable
 private fun BudgetRow(title: String, subtitle: String?, spent: Long, limit: Long?, icon: String?, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp)) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) { CategoryBadge(icon, size = 32); Spacer(Modifier.width(12.dp)) }
             Column(Modifier.weight(1f)) {
@@ -114,7 +124,7 @@ private fun BudgetRow(title: String, subtitle: String?, spent: Long, limit: Long
                 subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             Text(
-                if (limit != null) "${formatRupiah(spent)} / ${formatRupiah(limit)}" else formatRupiah(spent),
+                if (limit != null) "${formatRupiah(spent)} / ${formatRupiah(limit)}" else "${formatRupiah(spent)} spent",
                 style = MaterialTheme.typography.bodyMedium.amount,
                 color = if (limit != null && spent > limit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
             )
@@ -128,6 +138,7 @@ fun AmountDialog(title: String, initial: Long?, allowClear: Boolean, onDismiss: 
     var text by remember { mutableStateOf(initial?.toString().orEmpty()) }
     val value = text.toLongOrNull()
     AlertDialog(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {

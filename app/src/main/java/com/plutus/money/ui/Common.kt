@@ -1,6 +1,16 @@
 package com.plutus.money.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,7 +39,6 @@ import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material.icons.outlined.SouthWest
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -91,28 +101,95 @@ fun rememberResumeCount(): Int {
     return n
 }
 
-@Composable
-fun CategoryBadge(icon: String?, modifier: Modifier = Modifier, size: Int = 40) {
-    Box(
-        modifier.size(size.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(categoryIcon(icon), null, Modifier.size((size * 0.5).dp), tint = MaterialTheme.colorScheme.onSurface)
-    }
+/** iOS system colors, one per category icon, so a category reads the same everywhere. */
+fun categoryColor(key: String?): Color = when (key) {
+    "food" -> Color(0xFFFF9F0A)
+    "transport" -> Color(0xFF0A84FF)
+    "shopping" -> Color(0xFFFF375F)
+    "bills" -> Color(0xFFFFD60A)
+    "entertainment" -> Color(0xFFBF5AF2)
+    "health" -> Color(0xFFFF453A)
+    "transfer" -> Color(0xFF64D2FF)
+    "salary" -> Color(0xFF30D158)
+    "transfer_in" -> Color(0xFF66D4CF)
+    "bank" -> Color(0xFF5E5CE6)
+    "heart" -> Color(0xFFFF2D55)
+    else -> Color(0xFF8E8E93)
 }
 
 @Composable
-fun BudgetBar(spent: Long, limit: Long, modifier: Modifier = Modifier) {
-    val over = limit in 1 until spent
-    LinearProgressIndicator(
-        progress = { if (limit <= 0) 0f else (spent.toFloat() / limit).coerceIn(0f, 1f) },
-        modifier = modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
-        color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        strokeCap = StrokeCap.Round,
-        gapSize = 0.dp,
-        drawStopIndicator = {},
+fun CategoryBadge(icon: String?, modifier: Modifier = Modifier, size: Int = 36) {
+    val c = categoryColor(icon)
+    Box(modifier.size(size.dp).clip(CircleShape).background(c.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+        Icon(categoryIcon(icon), null, Modifier.size((size * 0.52).dp), tint = c)
+    }
+}
+
+/** Ring that fills as [spent] approaches [limit]; red once over. Wraps the category glyph like Apple Fitness rings. */
+@Composable
+fun ProgressRing(spent: Long, limit: Long?, icon: String?, size: Int = 40, stroke: Float = 3.5f) {
+    val color = if (limit != null && spent > limit) MaterialTheme.colorScheme.error else categoryColor(icon)
+    val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    val frac = if (limit == null || limit <= 0) 0f else (spent.toFloat() / limit).coerceIn(0f, 1f)
+    Box(Modifier.size(size.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = stroke.dp.toPx()
+            val inset = w / 2
+            val arc = Size(this.size.width - w, this.size.height - w)
+            drawArc(track, 0f, 360f, false, Offset(inset, inset), arc, style = Stroke(w))
+            if (frac > 0f) drawArc(color, -90f, 360f * frac, false, Offset(inset, inset), arc, style = Stroke(w, cap = StrokeCap.Round))
+        }
+        Icon(categoryIcon(icon), null, Modifier.size((size * 0.45).dp), tint = categoryColor(icon))
+    }
+}
+
+/** iOS inset-grouped section: rounded card on the grouped background. */
+@Composable
+fun InsetGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow),
+        content = content,
     )
+}
+
+/** Hairline between rows of an [InsetGroup], inset past the leading icon. */
+@Composable
+fun GroupDivider(start: Int = 16) = HorizontalDivider(Modifier.padding(start = start.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+
+@Composable
+fun Pill(text: String, color: Color, modifier: Modifier = Modifier) {
+    Text(
+        text, style = MaterialTheme.typography.labelMedium, color = color,
+        modifier = modifier.clip(CircleShape).background(color.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 3.dp),
+    )
+}
+
+@Composable
+fun LargeTitle(title: String, subtitle: String? = null, trailing: @Composable () -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.Bottom) {
+        Column(Modifier.weight(1f)) {
+            subtitle?.let { Text(it.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Text(title, style = MaterialTheme.typography.headlineLarge)
+        }
+        trailing()
+    }
+}
+
+/** Thin progress bar with an optional tick showing where an even spread would be by now. */
+@Composable
+fun BudgetBar(spent: Long, limit: Long, modifier: Modifier = Modifier, paceMark: Float? = null) {
+    val over = limit in 1 until spent
+    val color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    val mark = MaterialTheme.colorScheme.onSurface
+    val frac = if (limit <= 0) 0f else (spent.toFloat() / limit).coerceIn(0f, 1f)
+    Canvas(modifier.fillMaxWidth().height(10.dp)) {
+        val h = 6.dp.toPx()
+        val y = (size.height - h) / 2
+        drawRoundRect(track, Offset(0f, y), Size(size.width, h), CornerRadius(h / 2))
+        if (frac > 0f) drawRoundRect(color, Offset(0f, y), Size(size.width * frac, h), CornerRadius(h / 2))
+        paceMark?.let { val x = size.width * it.coerceIn(0f, 1f); drawLine(mark, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx(), StrokeCap.Round) }
+    }
 }
 
 @Composable
@@ -122,11 +199,11 @@ fun signedAmount(row: TxnRow): String =
 @Composable
 fun TxnItem(row: TxnRow, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CategoryBadge(row.categoryIcon)
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 row.note?.takeIf { it.isNotBlank() } ?: row.categoryName ?: row.bankCategory ?: "Uncategorized",
@@ -152,8 +229,29 @@ fun TxnItem(row: TxnRow, onClick: () -> Unit) {
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}) {
-    Row(modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 20.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(text, style = MaterialTheme.typography.titleMedium)
+    Row(modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 24.dp, bottom = 6.dp).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(text, style = MaterialTheme.typography.titleLarge)
         trailing()
+    }
+}
+
+/** iOS segmented control. */
+@Composable
+fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, enabled: (T) -> Boolean = { true }) {
+    Row(modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(9.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(2.dp)) {
+        options.forEach { (value, label) ->
+            val on = value == selected
+            Box(
+                Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(7.dp))
+                    .background(if (on) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent)
+                    .clickable(enabled = enabled(value)) { onSelect(value) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label, style = MaterialTheme.typography.labelMedium.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled(value)) 1f else 0.38f),
+                )
+            }
+        }
     }
 }

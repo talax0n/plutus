@@ -9,6 +9,17 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.PieChart
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -78,16 +89,30 @@ private fun PlutusNav() {
     val openTxn = { id: Long -> nav.navigate("add?id=$id") }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            if (onTab) NavigationBar {
-                Tab.entries.forEach { t ->
-                    NavigationBarItem(selected = route == t.route, onClick = { nav.openTab(t.route) }, icon = { Icon(t.icon, null) }, label = { Text(t.label) })
+            if (onTab) Column {
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp, modifier = Modifier.height(72.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())) {
+                    Tab.entries.forEach { t ->
+                        NavigationBarItem(
+                            selected = route == t.route, onClick = { nav.openTab(t.route) },
+                            icon = { Icon(t.icon, null) }, label = { Text(t.label, style = MaterialTheme.typography.labelSmall) },
+                            colors = NavigationBarItemDefaults.colors(
+                                indicatorColor = Color.Transparent,
+                                selectedIconColor = MaterialTheme.colorScheme.primary, selectedTextColor = MaterialTheme.colorScheme.primary,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ),
+                        )
+                    }
                 }
             }
         },
         floatingActionButton = {
             if (route == Tab.Home.route || route == Tab.Transactions.route) ExtendedFloatingActionButton(
-                onClick = { nav.navigate("add") }, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text("Add") },
+                onClick = { nav.navigate("add") }, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text("Add", style = MaterialTheme.typography.labelLarge) },
+                shape = CircleShape, containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
+                elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
             )
         },
     ) { padding ->

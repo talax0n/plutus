@@ -1,6 +1,7 @@
 package com.plutus.money.domain
 
 import java.time.DayOfWeek
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZonedDateTime
@@ -24,3 +25,15 @@ fun dailyAllowance(monthlyLimit: Long, spentThisMonth: Long, today: LocalDate): 
     val daysLeft = today.lengthOfMonth() - today.dayOfMonth + 1
     return ((monthlyLimit - spentThisMonth) / daysLeft).coerceAtLeast(0)
 }
+
+enum class Pace { ON_PACE, TOO_FAST, OVER }
+
+/** [elapsed] is the share of the period gone by (0..1); on pace means spending no faster than an even spread. */
+fun pace(spent: Long, limit: Long, elapsed: Double): Pace = when {
+    spent > limit -> Pace.OVER
+    spent > limit * elapsed -> Pace.TOO_FAST
+    else -> Pace.ON_PACE
+}
+
+/** Only ask about payments as they happen; notifications replayed after a listener restart stay quiet. */
+fun shouldPrompt(postedAt: Instant, now: Instant): Boolean = Duration.between(postedAt, now) <= Duration.ofMinutes(2)

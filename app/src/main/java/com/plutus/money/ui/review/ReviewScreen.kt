@@ -1,7 +1,14 @@
 package com.plutus.money.ui.review
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
+import com.plutus.money.ui.GroupDivider
+import com.plutus.money.ui.InsetGroup
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,11 +16,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -22,7 +26,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -48,7 +51,10 @@ fun ReviewScreen(onBack: () -> Unit, onAddManually: (captureId: Long) -> Unit, o
     val dups by remember { dao.possibleDuplicates() }.collectAsState(emptyList())
 
     Scaffold(topBar = {
-        TopAppBar(title = { Text("Review") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") } })
+        Box(Modifier.fillMaxWidth().statusBarsPadding().height(48.dp), contentAlignment = Alignment.Center) {
+            IconButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart)) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "Back") }
+            Text("Review", style = MaterialTheme.typography.titleMedium)
+        }
     }) { padding ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 24.dp)) {
             if (unparsed.isEmpty() && dups.isEmpty()) item {
@@ -60,22 +66,19 @@ fun ReviewScreen(onBack: () -> Unit, onAddManually: (captureId: Long) -> Unit, o
                     Text(
                         "Their wording didn't match a known format, so nothing was recorded. Add it yourself if it was a real payment.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 20.dp),
+                        modifier = Modifier.padding(start = 32.dp, end = 32.dp, bottom = 8.dp),
                     )
                 }
                 items(unparsed, key = { "n${it.id}" }) { n ->
-                    Card(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    ) {
+                    InsetGroup(Modifier.padding(vertical = 6.dp)) {
                         Column(Modifier.padding(16.dp)) {
                             val day = Instant.ofEpochMilli(n.postedAt).atZone(ZoneId.systemDefault()).toLocalDate()
                             Text("${dayLabel(day)} ${formatTime(n.postedAt)} · ${if (n.packageName == "com.bca") "BCA mobile" else if (n.packageName.contains("mybca")) "myBCA" else n.packageName}",
                                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(n.rawText, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilledTonalButton(onClick = { onAddManually(n.id) }) { Text("Add manually") }
-                                OutlinedButton(onClick = { scope.launch { dao.dismissCapture(n.id) } }) { Text("Not a payment") }
+                                FilledTonalButton(onClick = { onAddManually(n.id) }, shape = CircleShape) { Text("Add manually") }
+                                OutlinedButton(onClick = { scope.launch { dao.dismissCapture(n.id) } }, shape = CircleShape) { Text("Not a payment") }
                             }
                         }
                     }
@@ -87,15 +90,18 @@ fun ReviewScreen(onBack: () -> Unit, onAddManually: (captureId: Long) -> Unit, o
                     Text(
                         "The same app reported the same amount twice within a few minutes. Keep both if you really paid twice.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 20.dp),
+                        modifier = Modifier.padding(start = 32.dp, end = 32.dp, bottom = 8.dp),
                     )
                 }
-                items(dups, key = { "d${it.id}" }) { t ->
-                    Column {
-                        TxnItem(t) { onOpen(t.id) }
-                        Row(Modifier.padding(start = 74.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilledTonalButton(onClick = { scope.launch { dao.clearDuplicateFlag(t.id) } }) { Text("Keep, it's real") }
-                            OutlinedButton(onClick = { scope.launch { dao.deleteTransaction(t.id) } }) { Text("Delete") }
+                item {
+                    InsetGroup {
+                        dups.forEachIndexed { i, t ->
+                            if (i > 0) GroupDivider(start = 64)
+                            TxnItem(t) { onOpen(t.id) }
+                            Row(Modifier.padding(start = 64.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilledTonalButton(onClick = { scope.launch { dao.clearDuplicateFlag(t.id) } }, shape = CircleShape) { Text("Keep, it's real") }
+                                OutlinedButton(onClick = { scope.launch { dao.deleteTransaction(t.id) } }, shape = CircleShape) { Text("Delete") }
+                            }
                         }
                     }
                 }
