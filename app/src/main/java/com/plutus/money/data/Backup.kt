@@ -47,7 +47,7 @@ fun encodeBackup(d: BackupData, exportedAt: Instant): String = JSONObject().appl
         put("rawText", it.rawText); putN("transactionId", it.transactionId); put("status", it.status.name)
     })
     put("bills", d.bills.toJson { put("id", it.id); put("name", it.name); put("amount", it.amount); put("dueDay", it.dueDay); putN("categoryId", it.categoryId); put("color", it.color) })
-    put("billPayments", d.billPayments.toJson { put("billId", it.billId); put("month", it.month); put("paidAt", it.paidAt) })
+    put("billPayments", d.billPayments.toJson { put("billId", it.billId); put("month", it.month); put("paidAt", it.paidAt); putN("transactionId", it.transactionId) })
     d.balance?.let { put("balance", JSONObject().put("amount", it.amount).put("setAt", it.setAt)) }
 }.toString()
 
@@ -66,6 +66,7 @@ internal fun BackupData.problems(): List<String> = buildList {
     val billIds = bills.map { it.id }.toSet()
     if (bills.any { it.amount <= 0 || it.dueDay !in 1..31 || (it.categoryId != null && it.categoryId !in catIds) }) add("invalid bills")
     if (billPayments.any { it.billId !in billIds }) add("bill payments point to missing bills")
+    if (billPayments.any { it.transactionId != null && it.transactionId !in txnIds }) add("bill payments point to missing transactions")
     if (captures.any { it.transactionId != null && it.transactionId !in txnIds && it.status == CaptureStatus.LINKED }) add("captures point to missing transactions")
 }
 
@@ -86,7 +87,7 @@ fun decodeBackup(json: String): DecodeResult = try {
             CapturedNotification(getLong("id"), getString("packageName"), getString("key"), getLong("postedAt"), getString("rawText"), long("transactionId"), CaptureStatus.valueOf(getString("status")))
         },
         bills = if (o.has("bills")) o.list("bills") { Bill(getLong("id"), getString("name"), getLong("amount"), getInt("dueDay"), long("categoryId"), getLong("color")) } else emptyList(),
-        billPayments = if (o.has("billPayments")) o.list("billPayments") { BillPayment(getLong("billId"), getString("month"), getLong("paidAt")) } else emptyList(),
+        billPayments = if (o.has("billPayments")) o.list("billPayments") { BillPayment(getLong("billId"), getString("month"), getLong("paidAt"), if (has("transactionId")) long("transactionId") else null) } else emptyList(),
         balance = o.optJSONObject("balance")?.let { BalanceAnchor(amount = it.getLong("amount"), setAt = it.getLong("setAt")) },
     ).let { d -> d.problems().takeIf { it.isNotEmpty() }?.let { DecodeResult.Error("This backup is damaged: ${it.joinToString(", ")}.") } ?: DecodeResult.Ok(d) }
 } catch (e: Exception) {

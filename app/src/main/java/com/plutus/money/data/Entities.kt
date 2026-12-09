@@ -79,13 +79,13 @@ data class Bill(
     val color: Long,
 )
 
-/** One bill marked paid for one month ("2026-12"). */
+/** One bill marked paid for one month ("2026-12"); [transactionId] is the BCA payment that settled it, null when marked by hand. */
 @Entity(
     tableName = "bill_payments",
     primaryKeys = ["billId", "month"],
     foreignKeys = [ForeignKey(entity = Bill::class, parentColumns = ["id"], childColumns = ["billId"], onDelete = ForeignKey.CASCADE)],
 )
-data class BillPayment(val billId: Long, val month: String, val paidAt: Long)
+data class BillPayment(val billId: Long, val month: String, val paidAt: Long, val transactionId: Long? = null)
 
 data class BankFlow(val moneyIn: Long, val moneyOut: Long) {
     val net get() = moneyIn - moneyOut

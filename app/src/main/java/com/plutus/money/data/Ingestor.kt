@@ -10,6 +10,11 @@ import com.plutus.money.domain.decide
 import com.plutus.money.domain.parseBca
 import java.time.Duration
 import java.time.Instant
+import java.time.YearMonth
+import java.time.ZoneId
+import com.plutus.money.domain.BillRef
+import com.plutus.money.domain.Direction
+import com.plutus.money.domain.matchBill
 
 class Ingestor(private val db: PlutusDb) {
     private val dao = db.dao()
@@ -52,6 +57,7 @@ class Ingestor(private val db: PlutusDb) {
             is Decision.LinkManual -> {
                 dao.transaction(d.transactionId)?.let { dao.update(it.copy(bankCategory = p.bankCategory, sourceApp = pkg, rawText = raw)) }
                 dao.insertCapture(linked(d.transactionId))
+                settleBill(d.transactionId)
                 null
             }
             is Decision.Create -> {
@@ -62,9 +68,22 @@ class Ingestor(private val db: PlutusDb) {
                     possibleDuplicate = d.possibleDuplicate,
                 ))
                 dao.insertCapture(linked(id))
+                settleBill(id)
                 id
             }
         }
+    }
+
+    /** Marks the bill this bank payment most likely paid, and gives the payment the bill's category if it has none. */
+    private suspend fun settleBill(txnId: Long) {
+        val t = dao.transaction(txnId)?.takeIf { it.direction == Direction.OUT } ?: return
+        val bills = dao.allBills().takeIf { it.isNotEmpty() } ?: return
+        val paid = dao.allBillPayments().map { it.billId to YearMonth.parse(it.month) }.toSet()
+        val paidOn = Instant.ofEpochMilli(t.occurredAt).atZone(ZoneId.systemDefault()).toLocalDate()
+        val m = matchBill(bills.map { BillRef(it.id, it.amount, it.dueDay) }, paid, t.amount, paidOn) ?: return
+        dao.markBillPaid(BillPayment(m.billId, m.month.toString(), t.occurredAt, txnId))
+        val billCategory = bills.first { it.id == m.billId }.categoryId
+        if (t.categoryId == null && billCategory != null) dao.update(t.copy(categoryId = billCategory))
     }
 
     /** Undo a manual/capture match: the captures become their own transaction again. */

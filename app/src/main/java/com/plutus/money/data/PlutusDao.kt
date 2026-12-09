@@ -43,7 +43,14 @@ interface PlutusDao {
     suspend fun ignoreCapturesOf(id: Long)
 
     @androidx.room.Transaction
-    suspend fun deleteTransaction(id: Long) { ignoreCapturesOf(id); deleteTransactionRow(id) }
+    suspend fun deleteTransaction(id: Long) { ignoreCapturesOf(id); unsettleBillsOf(id); deleteTransactionRow(id) }
+
+    /** A bill auto-marked paid by a payment goes back to unpaid when that payment is deleted. */
+    @Query("DELETE FROM bill_payments WHERE transactionId = :id")
+    suspend fun unsettleBillsOf(id: Long)
+
+    @Query("SELECT b.name FROM bills b JOIN bill_payments p ON p.billId = b.id WHERE p.transactionId = :id LIMIT 1")
+    suspend fun billSettledBy(id: Long): String?
 
     @Query("UPDATE transactions SET possibleDuplicate = 0 WHERE id = :id")
     suspend fun clearDuplicateFlag(id: Long)

@@ -215,6 +215,10 @@ private fun SheetContent(t: Transaction, onPick: (Transaction, Long, String) -> 
             color = if (out) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
             modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
         )
+        val bill by produceState<String?>(null, t.id) { value = AppGraph.dao.billSettledBy(t.id) }
+        bill?.let {
+            Text("✓ $it bill marked paid", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        }
         t.bankCategory?.let {
             Text("BCA says: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
         }
