@@ -40,7 +40,7 @@ import com.plutus.money.ui.GroupDivider
 import com.plutus.money.ui.InsetGroup
 import com.plutus.money.ui.LargeTitle
 import com.plutus.money.ui.home.CategoryRow
-import com.plutus.money.ui.formatRupiah
+import com.plutus.money.ui.formatAmount
 import com.plutus.money.ui.rememberNow
 import com.plutus.money.ui.theme.amount
 import kotlinx.coroutines.launch
@@ -124,7 +124,7 @@ private fun BudgetRow(title: String, subtitle: String?, spent: Long, limit: Long
                 subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             Text(
-                if (limit != null) "${formatRupiah(spent)} / ${formatRupiah(limit)}" else "${formatRupiah(spent)} spent",
+                if (limit != null) "${formatAmount(spent)} / ${formatAmount(limit)}" else "${formatAmount(spent)} spent",
                 style = MaterialTheme.typography.bodyMedium.amount,
                 color = if (limit != null && spent > limit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
             )
@@ -145,8 +145,7 @@ fun AmountDialog(title: String, initial: Long?, allowClear: Boolean, onDismiss: 
             OutlinedTextField(
                 value = text,
                 onValueChange = { s -> text = s.filter { it.isDigit() }.take(12) },
-                prefix = { Text("Rp") },
-                supportingText = { value?.let { Text(formatRupiah(it)) } },
+                supportingText = { value?.let { Text(formatAmount(it)) } },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
             )

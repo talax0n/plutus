@@ -44,7 +44,7 @@ import com.plutus.money.capture.ListenerHealth
 import com.plutus.money.domain.Period
 import com.plutus.money.ui.InsetGroup
 import com.plutus.money.ui.LargeTitle
-import com.plutus.money.ui.formatRupiah
+import com.plutus.money.ui.formatAmount
 import com.plutus.money.ui.rememberResumeCount
 import com.plutus.money.ui.settings.openAutostart
 import com.plutus.money.ui.settings.openNotificationAccess
@@ -80,8 +80,7 @@ fun OnboardingScreen() {
             OutlinedTextField(
                 value = text,
                 onValueChange = { s -> text = s.filter { it.isDigit() }.take(12) },
-                prefix = { Text("Rp") },
-                supportingText = { if (budget > 0) Text(formatRupiah(budget)) },
+                supportingText = { if (budget > 0) Text(formatAmount(budget)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),

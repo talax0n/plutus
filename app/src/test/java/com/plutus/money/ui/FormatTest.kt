@@ -4,11 +4,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class FormatTest {
-    @Test fun rupiah() {
-        assertEquals("Rp38.000", formatRupiah(38000))
-        assertEquals("Rp0", formatRupiah(0))
-        assertEquals("Rp1.500.000", formatRupiah(1_500_000))
-        assertEquals("-Rp12.500", formatRupiah(-12_500))
+    @Test fun amount_hasNoCurrencySymbol() {
+        assertEquals("38.000", formatAmount(38000))
+        assertEquals("0", formatAmount(0))
+        assertEquals("1.500.000", formatAmount(1_500_000))
+        assertEquals("-12.500", formatAmount(-12_500))
     }
 
     @Test fun compact() {

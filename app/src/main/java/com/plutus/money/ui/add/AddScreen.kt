@@ -65,7 +65,7 @@ import com.plutus.money.data.Source
 import com.plutus.money.data.Transaction
 import com.plutus.money.domain.Direction
 import com.plutus.money.ui.CategoryBadge
-import com.plutus.money.ui.formatRupiah
+import com.plutus.money.ui.formatAmount
 import com.plutus.money.ui.theme.amount
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -140,7 +140,7 @@ fun AddScreen(editId: Long?, fromCaptureId: Long? = null, onDone: () -> Unit) {
         )
 
         Text(
-            formatRupiah(amount),
+            formatAmount(amount),
             style = MaterialTheme.typography.displayLarge,
             color = if (amount == 0L) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,

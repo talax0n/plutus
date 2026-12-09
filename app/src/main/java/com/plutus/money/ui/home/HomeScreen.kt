@@ -78,26 +78,28 @@ import com.plutus.money.ui.TxnItem
 import com.plutus.money.ui.budgets.AmountDialog
 import com.plutus.money.ui.categoryColor
 import com.plutus.money.ui.formatCompact
-import com.plutus.money.ui.formatPlain
-import com.plutus.money.ui.formatRupiah
+import com.plutus.money.ui.formatAmount
 import com.plutus.money.ui.rememberNow
 import com.plutus.money.ui.rememberResumeCount
 import com.plutus.money.ui.theme.amount
 import kotlinx.coroutines.launch
 import java.time.Duration
+import java.time.YearMonth
+import com.plutus.money.domain.savingsRate
+import com.plutus.money.ui.MonthPicker
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** Pastel tile backgrounds from Worthful's overview, with muted dark-mode twins. */
-private class Tiles(val pink: Color, val pinkInk: Color, val peach: Color, val peachInk: Color, val beige: Color, val blue: Color, val hero: Color, val onHero: Color)
+private class Tiles(val pink: Color, val pinkInk: Color, val peach: Color, val peachInk: Color, val beige: Color, val blue: Color, val mint: Color, val lavender: Color, val hero: Color, val onHero: Color)
 
 @Composable
 private fun tiles() = if (isSystemInDarkTheme()) Tiles(
     pink = Color(0xFF33202A), pinkInk = Color(0xFFE58AAE), peach = Color(0xFF33251C), peachInk = Color(0xFFE0703C),
-    beige = Color(0xFF2E2A1C), blue = Color(0xFF1B2533), hero = Color(0xFF1C1C1E), onHero = Color.White,
+    beige = Color(0xFF2E2A1C), blue = Color(0xFF1B2533), mint = Color(0xFF1A2E22), lavender = Color(0xFF262036), hero = Color(0xFF1C1C1E), onHero = Color.White,
 ) else Tiles(
     pink = Color(0xFFF6DCE6), pinkInk = Color(0xFFB5577B), peach = Color(0xFFF6E3D7), peachInk = Color(0xFF9C4320),
-    beige = Color(0xFFEEE8D5), blue = Color(0xFFDDE6F3), hero = Color.Black, onHero = Color.White,
+    beige = Color(0xFFEEE8D5), blue = Color(0xFFDDE6F3), mint = Color(0xFFDCEFE3), lavender = Color(0xFFE7E1F5), hero = Color.Black, onHero = Color.White,
 )
 
 private val periodLabel = mapOf(Period.DAILY to "Today", Period.WEEKLY to "This week", Period.MONTHLY to "This month")
@@ -110,15 +112,35 @@ fun HomeScreen(
     onReview: () -> Unit,
     onFixCapture: () -> Unit,
     onBudgets: () -> Unit,
+    onBills: () -> Unit,
 ) {
     val dao = AppGraph.dao
     val ctx = LocalContext.current
     val now = rememberNow()
     val today = now.toLocalDate()
-    var period by rememberSaveable { mutableStateOf(Period.MONTHLY) }
-    val ranges = remember(today, now.zone) { Period.entries.associateWith { p -> periodRange(p, now).let { it.first.toEpochMilli() to it.second.toEpochMilli() } } }
+    val ms = { d: java.time.LocalDate -> d.atStartOfDay(now.zone).toInstant().toEpochMilli() }
+    val current = YearMonth.from(today)
+    var monthKey by rememberSaveable { mutableStateOf(current.toString()) }
+    val shown = YearMonth.parse(monthKey).let { if (it > current) current else it }
+    val isCurrent = shown == current
+    var chosenPeriod by rememberSaveable { mutableStateOf(Period.MONTHLY) }
+    // Today and This week only make sense for the month you're in; past months always show the whole month.
+    val period = if (isCurrent) chosenPeriod else Period.MONTHLY
+    val ranges = remember(today, now.zone, shown) {
+        Period.entries.associateWith { p ->
+            if (p == Period.MONTHLY) ms(shown.atDay(1)) to ms(shown.plusMonths(1).atDay(1))
+            else periodRange(p, now).let { it.first.toEpochMilli() to it.second.toEpochMilli() }
+        }
+    }
     val r = ranges.getValue(period)
-    val month = ranges.getValue(Period.MONTHLY)
+    val month = remember(today, now.zone) { periodRange(Period.MONTHLY, now).let { it.first.toEpochMilli() to it.second.toEpochMilli() } }
+    val shownMonth = ranges.getValue(Period.MONTHLY)
+    val prevMonth = shown.minusMonths(1).let { ms(it.atDay(1)) to ms(shown.atDay(1)) }
+    val incomeMonth by remember(shownMonth) { dao.incomeBetween(shownMonth.first, shownMonth.second) }.collectAsState(0L)
+    val incomePrev by remember(prevMonth) { dao.incomeBetween(prevMonth.first, prevMonth.second) }.collectAsState(0L)
+    val spentPrev by remember(prevMonth) { dao.spentBetween(prevMonth.first, prevMonth.second) }.collectAsState(0L)
+    val bills by remember { dao.bills() }.collectAsState(emptyList())
+    val billsPaid by remember(shown) { dao.billPayments(shown.toString()) }.collectAsState(emptyList())
     val spent = Period.entries.associateWith { p -> val x = ranges.getValue(p); remember(x) { dao.spentBetween(x.first, x.second) }.collectAsState(0L).value }
     val income by remember(r) { dao.incomeBetween(r.first, r.second) }.collectAsState(0L)
     val budgets by remember { dao.budgets() }.collectAsState(emptyList())
@@ -128,16 +150,15 @@ fun HomeScreen(
 
     // Trend compares this period day by day with the one before; "Today" has no daily shape, so it trends the month.
     val trendPeriod = if (period == Period.DAILY) Period.MONTHLY else period
-    val trendStart = remember(trendPeriod, today) { if (trendPeriod == Period.MONTHLY) today.withDayOfMonth(1) else today.with(java.time.DayOfWeek.MONDAY) }
+    val trendStart = remember(trendPeriod, today, shown) { if (trendPeriod == Period.MONTHLY) shown.atDay(1) else today.with(java.time.DayOfWeek.MONDAY) }
     val prevStart = remember(trendStart, trendPeriod) { if (trendPeriod == Period.MONTHLY) trendStart.minusMonths(1) else trendStart.minusWeeks(1) }
     val trendDays = if (trendPeriod == Period.MONTHLY) trendStart.lengthOfMonth() else 7
     val prevDays = if (trendPeriod == Period.MONTHLY) prevStart.lengthOfMonth() else 7
-    val ms = { d: java.time.LocalDate -> d.atStartOfDay(now.zone).toInstant().toEpochMilli() }
     val curPts by remember(trendStart) { dao.spendPoints(ms(trendStart), ms(trendStart.plusDays(trendDays.toLong()))) }.collectAsState(emptyList())
     val prevPts by remember(prevStart) { dao.spendPoints(ms(prevStart), ms(prevStart.plusDays(prevDays.toLong()))) }.collectAsState(emptyList())
     val cur = cumulativeDaily(curPts, trendStart, trendDays, now.zone)
     val prev = cumulativeDaily(prevPts, prevStart, prevDays, now.zone)
-    val dayIndex = java.time.temporal.ChronoUnit.DAYS.between(trendStart, today).toInt().coerceIn(0, trendDays - 1)
+    val dayIndex = if (isCurrent) java.time.temporal.ChronoUnit.DAYS.between(trendStart, today).toInt().coerceIn(0, trendDays - 1) else trendDays - 1
 
     val anchor by remember { dao.balanceAnchor() }.collectAsState(null)
     val sinceAnchor by remember(anchor?.setAt) { dao.bankFlowSince(anchor?.setAt ?: Long.MAX_VALUE) }.collectAsState(BankFlow(0, 0))
@@ -156,8 +177,8 @@ fun HomeScreen(
     val dailyBudget = limitOf(Period.DAILY) ?: dailyAllowance(monthly, spent.getValue(Period.MONTHLY) - spentToday, today)
     val limit = if (period == Period.DAILY) dailyBudget else limitOf(period)
     val nowMs = now.toInstant().toEpochMilli()
-    val elapsed = ((nowMs - r.first).toDouble() / (r.second - r.first)).coerceIn(0.0, 1.0)
-    val daysLeft = Duration.ofMillis(r.second - nowMs).toDays().toInt() + 1
+    val elapsed = if (isCurrent) ((nowMs - r.first).toDouble() / (r.second - r.first)).coerceIn(0.0, 1.0) else 1.0
+    val daysLeft = if (isCurrent) Duration.ofMillis(r.second - nowMs).toDays().toInt() + 1 else 0
 
     val resumes = rememberResumeCount()
     val captureState = remember(resumes) {
@@ -168,6 +189,7 @@ fun HomeScreen(
         }
     }
     val t = tiles()
+    val spentShownMonth = spent.getValue(Period.MONTHLY)
 
     if (editingBalance) AmountDialog("Current BCA balance", balance?.coerceAtLeast(0), allowClear = false, onDismiss = { editingBalance = false }) { v ->
         editingBalance = false
@@ -182,13 +204,14 @@ fun HomeScreen(
         item {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Overview", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
-                PeriodPill(period) { period = it }
+                MonthPicker(shown, current) { monthKey = it.toString() }
             }
         }
         captureState?.let { msg -> item { Banner(Icons.Outlined.NotificationsOff, msg, onFixCapture) } }
         if (reviewCount > 0) item { Banner(Icons.Outlined.ReportProblem, "$reviewCount item${if (reviewCount > 1) "s" else ""} need${if (reviewCount == 1) "s" else ""} review", onReview) }
 
-        item { Hero(t, period, spent.getValue(period), limit, daysLeft, onBudgets) }
+        item { Hero(t, period, spent.getValue(period), limit, daysLeft, ended = !isCurrent, onBudgets) }
+        if (isCurrent) item { Box(Modifier.padding(start = 16.dp)) { PeriodPill(period) { chosenPeriod = it } } }
 
         item {
             Tile(t.pink, Modifier.padding(horizontal = 16.dp)) {
@@ -229,6 +252,17 @@ fun HomeScreen(
                         if (limit == null) {
                             Text("Not set", style = MaterialTheme.typography.headlineSmall)
                             Text("Tap to add one", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else if (!isCurrent) {
+                            val s = spent.getValue(period)
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                Text("${if (limit > 0) s * 100 / limit else 0}%", style = MaterialTheme.typography.headlineSmall.amount)
+                                Text(" used", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(bottom = 3.dp))
+                            }
+                            Text(
+                                if (s <= limit) "Under by ${formatCompact(limit - s)}" else "Over by ${formatCompact(s - limit)}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (s <= limit) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                            )
                         } else {
                             val left = limit - spent.getValue(period)
                             val perDay = if (period == Period.DAILY) left else left / daysLeft.coerceAtLeast(1)
@@ -260,6 +294,41 @@ fun HomeScreen(
         }
 
         item {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(150.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                val shortMonth = { m: YearMonth -> m.month.getDisplayName(java.time.format.TextStyle.SHORT, Locale.US) }
+                Tile(t.mint, Modifier.weight(1f).fillMaxHeight()) {
+                    Text("Savings", style = MaterialTheme.typography.titleSmall)
+                    val rate = savingsRate(incomeMonth, spentShownMonth)
+                    val before = savingsRate(incomePrev, spentPrev)
+                    Text(rate?.let { "$it%" } ?: "–", style = MaterialTheme.typography.headlineSmall.amount)
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        when {
+                            rate == null -> "No income yet"
+                            before == null -> "Saved ${formatCompact(incomeMonth - spentShownMonth)}"
+                            else -> "${if (rate >= before) "▲" else "▼"} ${kotlin.math.abs(rate - before)} pts vs ${shortMonth(shown.minusMonths(1))}"
+                        },
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Tile(t.lavender, Modifier.weight(1f).fillMaxHeight().clickable(onClick = onBills)) {
+                    Text("Bills", style = MaterialTheme.typography.titleSmall)
+                    if (bills.isEmpty()) {
+                        Text("None yet", style = MaterialTheme.typography.headlineSmall)
+                        Spacer(Modifier.weight(1f))
+                        Text("Tap to add subscriptions and rent", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        val paidIds = billsPaid.map { it.billId }.toSet()
+                        Text(formatCompact(bills.filter { it.id !in paidIds }.sumOf { it.amount }), style = MaterialTheme.typography.headlineSmall.amount)
+                        Text("left to pay", style = MaterialTheme.typography.labelMedium)
+                        Spacer(Modifier.weight(1f))
+                        Text("${bills.count { it.id in paidIds }} of ${bills.size} paid", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+
+        if (isCurrent) item {
             BalanceCard(
                 balance, hidden, thisMonth, startLabel = if ((anchor?.setAt ?: Long.MAX_VALUE) <= month.first) "Start of month" else "When you set it",
                 onToggleHidden = { hidden = !hidden; prefs.edit().putBoolean("hideBalance", hidden).apply() }, onEdit = { editingBalance = true },
@@ -300,18 +369,22 @@ private fun PeriodPill(period: Period, onPick: (Period) -> Unit) {
 }
 
 @Composable
-private fun Hero(t: Tiles, period: Period, spent: Long, limit: Long?, daysLeft: Int, onClick: () -> Unit) {
+private fun Hero(t: Tiles, period: Period, spent: Long, limit: Long?, daysLeft: Int, ended: Boolean, onClick: () -> Unit) {
     val dim = t.onHero.copy(alpha = 0.7f)
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(22.dp)).background(t.hero).clickable(onClick = onClick).padding(20.dp)) {
-        val tail = if (period == Period.DAILY) "resets at midnight" else "$daysLeft day${if (daysLeft != 1) "s" else ""} left"
+        val tail = when {
+            ended -> "month ended"
+            period == Period.DAILY -> "resets at midnight"
+            else -> "$daysLeft day${if (daysLeft != 1) "s" else ""} left"
+        }
         if (limit == null) {
             Text("Spent · $tail", style = MaterialTheme.typography.bodyMedium, color = dim)
-            Text(formatPlain(spent), style = MaterialTheme.typography.displayMedium, color = t.onHero)
+            Text(formatAmount(spent), style = MaterialTheme.typography.displayMedium, color = t.onHero)
             Text("No ${periodLabel.getValue(period).lowercase()} budget · tap to set one", style = MaterialTheme.typography.bodySmall, color = dim)
         } else {
             val left = limit - spent
-            Text(if (left >= 0) "Left to spend · $tail" else "Over budget · $tail", style = MaterialTheme.typography.bodyMedium, color = dim)
-            Text(formatPlain(kotlin.math.abs(left)), style = MaterialTheme.typography.displayMedium, color = if (left < 0) MaterialTheme.colorScheme.error else t.onHero)
+            Text(if (left >= 0) "${if (ended) "Left over" else "Left to spend"} · $tail" else "Over budget · $tail", style = MaterialTheme.typography.bodyMedium, color = dim)
+            Text(formatAmount(kotlin.math.abs(left)), style = MaterialTheme.typography.displayMedium, color = if (left < 0) MaterialTheme.colorScheme.error else t.onHero)
             Text("${formatCompact(spent)} spent · ${formatCompact(limit)} budget", style = MaterialTheme.typography.bodySmall, color = dim)
         }
     }
@@ -389,7 +462,7 @@ private fun BalanceCard(balance: Long?, hidden: Boolean, month: BankFlow, startL
                 return@Column
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (hidden) "••••••••" else formatPlain(balance), style = MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f))
+                Text(if (hidden) "••••••••" else formatAmount(balance), style = MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f))
                 Box(
                     Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(onClick = onToggleHidden),
                     contentAlignment = Alignment.Center,
@@ -399,7 +472,7 @@ private fun BalanceCard(balance: Long?, hidden: Boolean, month: BankFlow, startL
             }
             HorizontalDivider(Modifier.padding(vertical = 10.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
             val start = balance - month.net
-            fun mask(v: Long) = if (hidden) "••••" else formatPlain(v)
+            fun mask(v: Long) = if (hidden) "••••" else formatAmount(v)
             StatRow(startLabel, mask(start))
             StatRow("Money in", mask(month.moneyIn))
             StatRow("Used", mask(month.moneyOut), if (start > 0 && !hidden) "${month.moneyOut * 100 / start}%" else null)
@@ -424,14 +497,14 @@ fun CategoryRow(name: String, icon: String, spent: Long, limit: Long?, onClick: 
         Column(Modifier.weight(1f)) {
             Text(name, style = MaterialTheme.typography.bodyLarge)
             Text(
-                if (limit != null) "${formatRupiah(spent)} of ${formatRupiah(limit)}" else "${formatRupiah(spent)} · no limit",
+                if (limit != null) "${formatAmount(spent)} of ${formatAmount(limit)}" else "${formatAmount(spent)} · no limit",
                 style = MaterialTheme.typography.bodySmall.amount, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         if (limit != null) Column(horizontalAlignment = Alignment.End) {
             val left = limit - spent
             Text(
-                formatRupiah(kotlin.math.abs(left)), style = MaterialTheme.typography.bodyLarge.amount,
+                formatAmount(kotlin.math.abs(left)), style = MaterialTheme.typography.bodyLarge.amount,
                 color = if (left < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
             )
             Text(if (left < 0) "over" else "left", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

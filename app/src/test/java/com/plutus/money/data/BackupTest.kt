@@ -19,6 +19,8 @@ class BackupTest {
         ),
         captures = listOf(CapturedNotification(1, "com.bca", "0|com.bca|0|FCM|1", 1_765_000_000_000, "BCA mobile\nFinancial Diary: x", 1, CaptureStatus.LINKED)),
         balance = BalanceAnchor(amount = 4_250_000, setAt = 1_764_999_000_000),
+        bills = listOf(Bill(1, "Netflix", 186_000, dueDay = 5, categoryId = 1, color = 0xFFE50914)),
+        billPayments = listOf(BillPayment(1, "2026-12", 1_765_000_000_000)),
     )
 
     @Test fun roundTrip() {
@@ -30,6 +32,21 @@ class BackupTest {
         val old = JSONObject(encodeBackup(data, Instant.EPOCH)).apply { remove("balance") }.toString()
         val r = decodeBackup(old)
         assertEquals(DecodeResult.Ok(data.copy(balance = null)), r)
+    }
+
+    @Test fun decode_olderBackupWithoutBills_hasNoBills() {
+        val old = JSONObject(encodeBackup(data, Instant.EPOCH)).apply { remove("bills"); remove("billPayments") }.toString()
+        assertEquals(DecodeResult.Ok(data.copy(bills = emptyList(), billPayments = emptyList())), decodeBackup(old))
+    }
+
+    @Test fun decode_rejectsBillWithImpossibleDueDay() {
+        val bad = encodeBackup(data.copy(bills = data.bills.map { it.copy(dueDay = 32) }), Instant.EPOCH)
+        assertTrue(decodeBackup(bad) is DecodeResult.Error)
+    }
+
+    @Test fun decode_rejectsPaymentForMissingBill() {
+        val bad = encodeBackup(data.copy(billPayments = listOf(BillPayment(99, "2026-12", 0))), Instant.EPOCH)
+        assertTrue(decodeBackup(bad) is DecodeResult.Error)
     }
 
     @Test fun decode_rejectsNegativeBalance() {

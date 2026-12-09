@@ -66,6 +66,8 @@ import com.plutus.money.AppGraph
 import com.plutus.money.domain.Period
 import com.plutus.money.ui.add.AddScreen
 import com.plutus.money.ui.budgets.BudgetsScreen
+import com.plutus.money.ui.bills.BillsScreen
+import androidx.compose.material.icons.outlined.CalendarMonth
 import com.plutus.money.ui.categories.CategoriesScreen
 import com.plutus.money.ui.home.HomeScreen
 import com.plutus.money.ui.onboarding.OnboardingScreen
@@ -79,6 +81,7 @@ private enum class Tab(val route: String, val label: String, val icon: ImageVect
     Home("home", "Home", Icons.Outlined.Home),
     Transactions("transactions", "Transactions", Icons.AutoMirrored.Outlined.ReceiptLong),
     Budgets("budgets", "Budgets", Icons.Outlined.PieChart),
+    Bills("bills", "Bills", Icons.Outlined.CalendarMonth),
     Settings("settings", "Settings", Icons.Outlined.Settings),
 }
 
@@ -120,11 +123,12 @@ private fun PlutusNav() {
             composable(Tab.Home.route) {
                 HomeScreen(
                     padding, onOpenTransaction = openTxn, onSeeAll = { nav.openTab(Tab.Transactions.route) },
-                    onReview = { nav.navigate("review") }, onFixCapture = { openNotificationAccess(ctx) }, onBudgets = { nav.openTab(Tab.Budgets.route) },
+                    onReview = { nav.navigate("review") }, onFixCapture = { openNotificationAccess(ctx) }, onBudgets = { nav.openTab(Tab.Budgets.route) }, onBills = { nav.openTab(Tab.Bills.route) },
                 )
             }
             composable(Tab.Transactions.route) { TransactionsScreen(padding, onOpen = openTxn) }
             composable(Tab.Budgets.route) { BudgetsScreen(padding) }
+            composable(Tab.Bills.route) { BillsScreen(padding) }
             composable(Tab.Settings.route) { SettingsScreen(padding, onCategories = { nav.navigate("categories") }, onReview = { nav.navigate("review") }) }
             composable(
                 "add?id={id}&capture={capture}",
@@ -180,6 +184,7 @@ private val menuItems = listOf(
     MenuItem("home", "Overview", Icons.Outlined.Home, Color(0xFF30D158)),
     MenuItem("transactions", "Transactions", Icons.AutoMirrored.Outlined.ReceiptLong, Color(0xFF0A84FF)),
     MenuItem("budgets", "Budgets", Icons.Outlined.PieChart, Color(0xFFFF9F0A)),
+    MenuItem("bills", "Bills", Icons.Outlined.CalendarMonth, Color(0xFFFF375F)),
     MenuItem("categories", "Categories", Icons.Outlined.Category, Color(0xFFBF5AF2)),
     MenuItem("review", "Review", Icons.Outlined.ReportProblem, Color(0xFFFF453A)),
     MenuItem("settings", "Settings", Icons.Outlined.Settings, Color(0xFF8E8E93)),
@@ -205,6 +210,7 @@ private fun MenuSheet(current: String?, onDismiss: () -> Unit, onPick: (String) 
                             Text(m.label, style = MaterialTheme.typography.labelMedium)
                         }
                     }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

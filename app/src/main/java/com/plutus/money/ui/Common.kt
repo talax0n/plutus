@@ -1,6 +1,12 @@
 package com.plutus.money.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -194,7 +200,7 @@ fun BudgetBar(spent: Long, limit: Long, modifier: Modifier = Modifier, paceMark:
 
 @Composable
 fun signedAmount(row: TxnRow): String =
-    if (row.direction == Direction.IN) "+" + formatRupiah(row.amount) else "-" + formatRupiah(row.amount)
+    if (row.direction == Direction.IN) "+" + formatAmount(row.amount) else "-" + formatAmount(row.amount)
 
 @Composable
 fun TxnItem(row: TxnRow, onClick: () -> Unit) {
@@ -252,6 +258,36 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled(value)) 1f else 0.38f),
                 )
             }
+        }
+    }
+}
+
+/** Worthful-style "‹ Dec 2026 ⌄ ›" pill; the label opens the last 12 months. Never goes past [latest]. */
+@Composable
+fun MonthPicker(month: java.time.YearMonth, latest: java.time.YearMonth, onChange: (java.time.YearMonth) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val fmt = java.time.format.DateTimeFormatter.ofPattern("MMM yyyy", java.util.Locale.US)
+    Row(
+        Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerLow).height(40.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.fillMaxHeight().clickable { onChange(month.minusMonths(1)) }.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "Previous month", Modifier.size(20.dp))
+        }
+        Box {
+            Row(Modifier.clickable { open = true }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(month.format(fmt), style = MaterialTheme.typography.labelLarge)
+                Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.size(16.dp))
+            }
+            DropdownMenu(open, { open = false }, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                (0L until 12L).map { latest.minusMonths(it) }.forEach { m ->
+                    DropdownMenuItem(text = { Text(m.format(fmt)) }, onClick = { open = false; onChange(m) })
+                }
+            }
+        }
+        val canNext = month < latest
+        Box(Modifier.fillMaxHeight().clickable(enabled = canNext) { onChange(month.plusMonths(1)) }.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Next month", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (canNext) 1f else 0.3f))
         }
     }
 }

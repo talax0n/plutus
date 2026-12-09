@@ -43,7 +43,7 @@ import com.plutus.money.domain.Period
 import com.plutus.money.domain.periodRange
 import com.plutus.money.ui.TxnItem
 import com.plutus.money.ui.dayLabel
-import com.plutus.money.ui.formatRupiah
+import com.plutus.money.ui.formatAmount
 import com.plutus.money.ui.rememberNow
 import com.plutus.money.ui.theme.amount
 import java.time.Instant
@@ -94,8 +94,8 @@ fun TransactionsScreen(padding: PaddingValues, onOpen: (Long) -> Unit) {
                 IconButton(onClick = { offset-- }, enabled = offset > 0) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Next") }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Out ${formatRupiah(out)}", style = MaterialTheme.typography.bodyMedium.amount)
-                Text("In ${formatRupiah(inn)}", style = MaterialTheme.typography.bodyMedium.amount, color = MaterialTheme.colorScheme.primary)
+                Text("Out ${formatAmount(out)}", style = MaterialTheme.typography.bodyMedium.amount)
+                Text("In ${formatAmount(inn)}", style = MaterialTheme.typography.bodyMedium.amount, color = MaterialTheme.colorScheme.primary)
             }
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 item { FilterPill("All", categoryFilter == null) { categoryFilter = null } }
@@ -112,7 +112,7 @@ fun TransactionsScreen(padding: PaddingValues, onOpen: (Long) -> Unit) {
                 Row(Modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 16.dp, bottom = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(dayLabel(day).uppercase(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
-                        "-" + formatRupiah(list.filter { it.direction == Direction.OUT }.sumOf { it.amount }),
+                        "-" + formatAmount(list.filter { it.direction == Direction.OUT }.sumOf { it.amount }),
                         style = MaterialTheme.typography.bodySmall.amount, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

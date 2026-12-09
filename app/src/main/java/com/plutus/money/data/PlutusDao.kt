@@ -169,6 +169,20 @@ interface PlutusDao {
     @Query("SELECT t.occurredAt, t.amount FROM transactions t WHERE t.occurredAt >= :from AND t.occurredAt < :to AND $SPENDING")
     fun spendPoints(from: Long, to: Long): Flow<List<com.plutus.money.domain.SpendPoint>>
 
+    // Bills
+    @Query("SELECT * FROM bills ORDER BY dueDay, name") fun bills(): Flow<List<Bill>>
+    @Upsert suspend fun upsertBill(b: Bill): Long
+    @Delete suspend fun deleteBill(b: Bill)
+    @Query("SELECT * FROM bill_payments WHERE month = :month") fun billPayments(month: String): Flow<List<BillPayment>>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun markBillPaid(p: BillPayment)
+    @Query("DELETE FROM bill_payments WHERE billId = :billId AND month = :month") suspend fun markBillUnpaid(billId: Long, month: String)
+    @Query("SELECT * FROM bills") suspend fun allBills(): List<Bill>
+    @Query("SELECT * FROM bill_payments") suspend fun allBillPayments(): List<BillPayment>
+    @Insert suspend fun insertBills(b: List<Bill>)
+    @Insert suspend fun insertBillPayments(p: List<BillPayment>)
+    @Query("DELETE FROM bills") suspend fun clearBills()
+    @Query("DELETE FROM bill_payments") suspend fun clearBillPayments()
+
     @Query("SELECT * FROM captured_notifications") suspend fun allCaptures(): List<CapturedNotification>
     @Insert suspend fun insertCaptures(c: List<CapturedNotification>)
     @Query("DELETE FROM captured_notifications") suspend fun clearCaptures()

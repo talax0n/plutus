@@ -1,6 +1,7 @@
 package com.plutus.money.data
 
 import androidx.room.Entity
+import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.plutus.money.domain.Direction
@@ -66,6 +67,25 @@ data class BalanceAnchor(
     val amount: Long,
     val setAt: Long,
 )
+
+/** A recurring monthly payment. [color] is ARGB, shown as the bill's card color. */
+@Entity(tableName = "bills")
+data class Bill(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val amount: Long,
+    val dueDay: Int,
+    val categoryId: Long? = null,
+    val color: Long,
+)
+
+/** One bill marked paid for one month ("2026-12"). */
+@Entity(
+    tableName = "bill_payments",
+    primaryKeys = ["billId", "month"],
+    foreignKeys = [ForeignKey(entity = Bill::class, parentColumns = ["id"], childColumns = ["billId"], onDelete = ForeignKey.CASCADE)],
+)
+data class BillPayment(val billId: Long, val month: String, val paidAt: Long)
 
 data class BankFlow(val moneyIn: Long, val moneyOut: Long) {
     val net get() = moneyIn - moneyOut

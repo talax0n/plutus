@@ -67,7 +67,7 @@ import com.plutus.money.data.CategoryKind
 import com.plutus.money.data.Transaction
 import com.plutus.money.domain.Direction
 import com.plutus.money.ui.CategoryBadge
-import com.plutus.money.ui.formatRupiah
+import com.plutus.money.ui.formatAmount
 import com.plutus.money.ui.formatTime
 import com.plutus.money.ui.theme.PlutusTheme
 import kotlinx.coroutines.CoroutineScope
@@ -210,7 +210,7 @@ private fun SheetContent(t: Transaction, onPick: (Transaction, Long, String) -> 
             modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
         )
         Text(
-            (if (out) "-" else "+") + formatRupiah(t.amount),
+            (if (out) "-" else "+") + formatAmount(t.amount),
             style = MaterialTheme.typography.displayMedium,
             color = if (out) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
             modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
