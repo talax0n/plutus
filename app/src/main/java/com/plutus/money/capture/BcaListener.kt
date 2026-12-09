@@ -16,19 +16,35 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import com.plutus.money.update.Updates
 import java.time.Instant
 
 class BcaListener : NotificationListenerService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var updateLoop: Job? = null
 
     override fun onListenerConnected() {
         ListenerHealth.markConnected(this)
         // Catch up on anything posted while the listener was dead; reposts are ignored by dedup.
         val active = runCatching { activeNotifications }.getOrNull().orEmpty()
         active.sortedBy { it.postTime }.forEach(::handle)
+        // This service already stays alive for capture, so it doubles as the background update checker.
+        updateLoop?.cancel()
+        updateLoop = scope.launch {
+            while (isActive) {
+                runCatching { Updates.notifyIfAvailable(this@BcaListener) }
+                delay(60 * 60 * 1000L) // Updates throttles the actual network check to every 6 hours
+            }
+        }
     }
 
-    override fun onListenerDisconnected() = ListenerHealth.markDisconnected(this)
+    override fun onListenerDisconnected() {
+        updateLoop?.cancel()
+        ListenerHealth.markDisconnected(this)
+    }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) = handle(sbn)
 

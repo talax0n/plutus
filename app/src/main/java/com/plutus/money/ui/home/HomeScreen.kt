@@ -90,6 +90,12 @@ import androidx.compose.runtime.LaunchedEffect
 import com.plutus.money.BuildConfig
 import com.plutus.money.update.Release
 import com.plutus.money.update.Updates
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import com.plutus.money.update.InstallState
 import com.plutus.money.update.Installer
 import androidx.compose.foundation.layout.heightIn
@@ -204,7 +210,22 @@ fun HomeScreen(
     var update by remember { mutableStateOf<Release?>(null) }
     var showUpdate by remember { mutableStateOf(false) }
     val install by Installer.state.collectAsState()
-    LaunchedEffect(Unit) { update = Updates.available(ctx, BuildConfig.VERSION_NAME) }
+    val openRequested by Updates.openRequested.collectAsState()
+    LaunchedEffect(openRequested) {
+        update = Updates.available(ctx, BuildConfig.VERSION_NAME)
+        if (openRequested) { showUpdate = update != null; Updates.openRequested.value = false }
+    }
+    // Background update notifications need this on Android 13+; ask once, from the screen the user opens most.
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(Unit) {
+        val prefs = ctx.getSharedPreferences("plutus", Context.MODE_PRIVATE)
+        if (Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("askedNotifications", false) &&
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            prefs.edit().putBoolean("askedNotifications", true).apply()
+            askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     update?.let { u ->
         if (showUpdate) AlertDialog(
             onDismissRequest = { showUpdate = false },

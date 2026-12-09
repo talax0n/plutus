@@ -29,4 +29,10 @@ class UpdatesTest {
         assertNull(parseRelease(json.replace("plutus-1.1.0.apk", "plutus-1.1.0.zip")))
 
     @Test fun parse_garbageIsNull() = assertNull(parseRelease("<html>rate limited</html>"))
+
+    private val r = Release("1.2.0", "", "https://x/plutus-1.2.0.apk", "https://x")
+    @Test fun notify_newRelease() = assertTrue(shouldNotify(r, notified = "1.1.0", skipped = null))
+    @Test fun notify_onlyOncePerVersion() = assertFalse(shouldNotify(r, notified = "1.2.0", skipped = null))
+    @Test fun notify_notForSkippedVersion() = assertFalse(shouldNotify(r, notified = null, skipped = "1.2.0"))
+    @Test fun notify_nothingWhenNoRelease() = assertFalse(shouldNotify(null, notified = null, skipped = null))
 }

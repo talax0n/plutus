@@ -1,6 +1,15 @@
 package com.plutus.money.update
 
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
+import androidx.core.app.NotificationChannelCompat
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import com.plutus.money.BuildConfig
+import com.plutus.money.MainActivity
+import com.plutus.money.R
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -36,6 +45,10 @@ fun parseRelease(json: String): Release? = runCatching {
     )
 }.getOrNull()
 
+/** Notify about [release] once per version, and never about a version the user skipped. */
+fun shouldNotify(release: Release?, notified: String?, skipped: String?): Boolean =
+    release != null && release.version != notified && release.version != skipped
+
 /**
  * The app's only network use: one GET to GitHub's public "latest release" endpoint, at most every [INTERVAL_MS].
  * Nothing about the user or their data is sent. Turned off with the Settings switch.
@@ -49,6 +62,38 @@ object Updates {
     fun enabled(ctx: Context) = prefs(ctx).getBoolean("enabled", true)
     fun setEnabled(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("enabled", on).apply()
     fun skip(ctx: Context, version: String) = prefs(ctx).edit().putString("skipped", version).apply()
+
+    /** Set when the user taps the update notification, so Overview opens the update dialog. */
+    val openRequested = MutableStateFlow(false)
+
+    /** Background path: posts one notification per new version. Called from the always-running capture service. */
+    suspend fun notifyIfAvailable(ctx: Context) {
+        val p = prefs(ctx)
+        val release = available(ctx, BuildConfig.VERSION_NAME)
+        if (!shouldNotify(release, p.getString("notified", null), p.getString("skipped", null))) return
+        val nm = NotificationManagerCompat.from(ctx)
+        if (!nm.areNotificationsEnabled()) return // asked again on next check once allowed
+        nm.createNotificationChannel(NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_DEFAULT).setName("App updates").build())
+        val open = PendingIntent.getActivity(
+            ctx, 0, Intent(ctx, MainActivity::class.java).putExtra(EXTRA_OPEN_UPDATE, true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val n = NotificationCompat.Builder(ctx, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_update)
+            .setContentTitle("Plutus ${release!!.version} is available")
+            .setContentText(release.notes.lineSequence().firstOrNull { it.isNotBlank() } ?: "Tap to update")
+            .setStyle(NotificationCompat.BigTextStyle().bigText(release.notes.ifBlank { "Tap to update" }))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        @android.annotation.SuppressLint("MissingPermission") // guarded by areNotificationsEnabled above
+        nm.notify(NOTIFICATION_ID, n)
+        p.edit().putString("notified", release.version).apply()
+    }
+
+    const val EXTRA_OPEN_UPDATE = "openUpdate"
+    private const val CHANNEL = "updates"
+    private const val NOTIFICATION_ID = 7001
 
     /** A release newer than [current] that the user hasn't dismissed, or null. [force] ignores the interval, the switch and the dismissal. */
     suspend fun available(ctx: Context, current: String, force: Boolean = false): Release? = withContext(Dispatchers.IO) {
