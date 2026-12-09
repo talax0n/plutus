@@ -2,10 +2,13 @@ package com.plutus.money.ui.settings
 
 import android.content.ComponentName
 import android.content.Context
+import androidx.compose.runtime.LaunchedEffect
+import com.plutus.money.update.InstallState
 import androidx.compose.material3.Switch
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.SystemUpdate
 import com.plutus.money.update.Updates
+import com.plutus.money.update.Installer
 import com.plutus.money.BuildConfig
 import com.plutus.money.ui.quick.QuickTag
 import androidx.compose.material.icons.outlined.Layers
@@ -104,6 +107,8 @@ fun SettingsScreen(padding: PaddingValues, onCategories: () -> Unit, onReview: (
     val startImport = rememberBackupImport()
 
     fun toast(msg: String) = Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
+    val install by Installer.state.collectAsState()
+    LaunchedEffect(install) { (install as? InstallState.Failed)?.let { toast(it.message) } }
 
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         uri ?: return@rememberLauncherForActivityResult
@@ -168,7 +173,7 @@ fun SettingsScreen(padding: PaddingValues, onCategories: () -> Unit, onReview: (
             Item(Icons.Outlined.Info, Color(0xFF8E8E93), "Version ${BuildConfig.VERSION_NAME}", "Tap to check now") {
                 scope.launch {
                     val r = Updates.available(ctx, BuildConfig.VERSION_NAME, force = true)
-                    if (r == null) toast("You're on the latest version") else ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(r.apkUrl)))
+                    if (r == null) toast("You're on the latest version") else { toast("Updating to ${r.version}"); Installer.start(ctx, r) }
                 }
             }
         }

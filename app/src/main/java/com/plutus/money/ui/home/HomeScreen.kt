@@ -84,14 +84,18 @@ import com.plutus.money.ui.rememberResumeCount
 import com.plutus.money.ui.theme.amount
 import kotlinx.coroutines.launch
 import java.time.Duration
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.LaunchedEffect
 import com.plutus.money.BuildConfig
 import com.plutus.money.update.Release
 import com.plutus.money.update.Updates
+import com.plutus.money.update.InstallState
+import com.plutus.money.update.Installer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LinearProgressIndicator
 import java.time.YearMonth
 import com.plutus.money.domain.savingsRate
 import com.plutus.money.ui.MonthPicker
@@ -199,15 +203,30 @@ fun HomeScreen(
     val t = tiles()
     var update by remember { mutableStateOf<Release?>(null) }
     var showUpdate by remember { mutableStateOf(false) }
+    val install by Installer.state.collectAsState()
     LaunchedEffect(Unit) { update = Updates.available(ctx, BuildConfig.VERSION_NAME) }
     update?.let { u ->
         if (showUpdate) AlertDialog(
             onDismissRequest = { showUpdate = false },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { Text("Plutus ${u.version}") },
-            text = { Text(u.notes.ifBlank { "A new version is available." }, style = MaterialTheme.typography.bodyMedium) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(u.notes.ifBlank { "A new version is available." }, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()))
+                    when (val s = install) {
+                        is InstallState.Downloading -> {
+                            LinearProgressIndicator(progress = { s.progress }, modifier = Modifier.fillMaxWidth())
+                            Text("Downloading ${(s.progress * 100).toInt()}%", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        InstallState.Installing -> Text("Installing. Confirm on the next screen if Android asks.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        is InstallState.Failed -> Text(s.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        InstallState.Idle -> Unit
+                    }
+                }
+            },
             confirmButton = {
-                TextButton(onClick = { showUpdate = false; ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u.apkUrl))) }) { Text("Download") }
+                val busy = install is InstallState.Downloading || install == InstallState.Installing
+                TextButton(onClick = { Installer.start(ctx, u) }, enabled = !busy) { Text(if (install is InstallState.Failed) "Try again" else "Update now") }
             },
             dismissButton = { TextButton(onClick = { Updates.skip(ctx, u.version); update = null; showUpdate = false }) { Text("Skip this version") } },
         )
