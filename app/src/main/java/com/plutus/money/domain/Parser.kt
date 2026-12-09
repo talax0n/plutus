@@ -18,6 +18,9 @@ private val patterns: List<Pair<Regex, Direction>> = listOf(
     Regex("""Pemasukan sebesar $AMT di kategori (.+?)\.?$""") to Direction.IN,
 )
 
+/** Wording that only appears when money arrives in the account; "cashback masuk" style promos don't match. */
+private val incomingHint = Regex("""(?i)\b(?:dana|transfer|uang|kiriman) masuk\b|\bpemasukan\b|\bmenerima\b|\bditerima\b|\breceived\b|\bcredited\b""")
+
 private val financialHint = Regex("""Financial Diary|IDR|\bRp""")
 
 fun parseBca(title: String?, text: String?): ParseResult {
@@ -27,6 +30,7 @@ fun parseBca(title: String?, text: String?): ParseResult {
         val amount = parseAmount(m.groupValues[1]) ?: return ParseResult.Unrecognized
         return ParseResult.Txn(dir, amount, m.groupValues[2].trim())
     }
+    if (incomingHint.containsMatchIn(body)) Regex(AMT).find(body)?.let { m -> parseAmount(m.groupValues[1])?.let { return ParseResult.Txn(Direction.IN, it, null) } }
     return if (financialHint.containsMatchIn("${title.orEmpty()} $body")) ParseResult.Unrecognized
     else ParseResult.NotTransaction
 }

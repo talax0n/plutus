@@ -21,7 +21,7 @@ class BackupTest {
         balance = BalanceAnchor(amount = 4_250_000, setAt = 1_764_999_000_000),
         bills = listOf(Bill(1, "Netflix", 186_000, dueDay = 5, categoryId = 1, color = 0xFFE50914)),
         billPayments = listOf(BillPayment(1, "2026-12", 1_765_000_000_000, transactionId = 1)),
-        splits = listOf(SplitShare(1, transactionId = 1, friend = "Darren", amount = 8_000, settledAt = null), SplitShare(2, transactionId = 1, friend = "Sheriska", amount = 8_000, settledAt = 1_765_100_000_000)),
+        splits = listOf(SplitShare(1, transactionId = 1, friend = "Darren", amount = 8_000, settledAt = null), SplitShare(2, transactionId = 1, friend = "Sheriska", amount = 8_000, settledAt = 1_765_100_000_000, settledBy = 2)),
     )
 
     @Test fun roundTrip() {

@@ -45,4 +45,13 @@ class ParserTest {
         assertEquals(NotTransaction, parseBca("BCA", "Login berhasil"))
         assertEquals(NotTransaction, parseBca(null, null))
     }
+
+    @Test fun incoming_genericDanaMasuk() =
+        assertEquals(ParseResult.Txn(Direction.IN, 120000, null), parseBca("myBCA", "Dana masuk Rp 120.000 dari DARREN OLIVER PUTRA ke rekening Anda"))
+
+    @Test fun incoming_genericEnglishCredited() =
+        assertEquals(ParseResult.Txn(Direction.IN, 50000, null), parseBca("BCA mobile", "Your account was credited IDR 50,000.00 from Sheriska Natali."))
+
+    @Test fun incoming_promoCashbackIsNotIncome() =
+        assertEquals(ParseResult.Unrecognized, parseBca("myBCA", "Cashback Rp10.000 masuk ke saldo kamu! Belanja sekarang."))
 }

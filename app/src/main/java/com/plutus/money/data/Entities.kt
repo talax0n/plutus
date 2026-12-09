@@ -10,7 +10,8 @@ import com.plutus.money.domain.Period
 
 enum class Source { NOTIFICATION, MANUAL }
 enum class CategoryKind { EXPENSE, INCOME }
-enum class CaptureStatus { LINKED, NEEDS_REVIEW, IGNORED }
+/** UNCLASSIFIED: a BCA notification that isn't a payment, kept (codes redacted) so new formats can be seen. */
+enum class CaptureStatus { LINKED, NEEDS_REVIEW, IGNORED, UNCLASSIFIED }
 
 @Entity(tableName = "transactions", indices = [Index("occurredAt"), Index("categoryId")])
 data class Transaction(
@@ -102,6 +103,8 @@ data class SplitShare(
     val friend: String,
     val amount: Long,
     val settledAt: Long? = null,
+    /** The incoming transaction that repaid this share, when Plutus matched it; deleting that transaction reopens the share. */
+    val settledBy: Long? = null,
 )
 
 /** An open share with the payment it belongs to, for the "To be paid back" list. */

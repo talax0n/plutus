@@ -63,6 +63,25 @@ interface PlutusDao {
 
     @Query("UPDATE split_shares SET settledAt = :at WHERE id = :id") suspend fun settleShare(id: Long, at: Long)
 
+    @Query("UPDATE split_shares SET settledAt = :at, settledBy = :by WHERE id IN (:ids) AND settledAt IS NULL")
+    suspend fun settleShares(ids: List<Long>, at: Long, by: Long)
+
+    @Query("SELECT * FROM split_shares WHERE settledBy = :txnId")
+    suspend fun sharesSettledBy(txnId: Long): List<SplitShare>
+
+    @Query("SELECT s.id, s.transactionId, s.friend, s.amount, t.occurredAt, t.note, NULL AS categoryName FROM split_shares s JOIN transactions t ON t.id = s.transactionId WHERE s.settledAt IS NULL")
+    suspend fun openSharesOnce(): List<OpenShare>
+
+    /** A notification once unreadable that a newer parser now understands no longer needs review. */
+    @Query("UPDATE captured_notifications SET status = 'IGNORED' WHERE status = 'NEEDS_REVIEW' AND packageName = :pkg AND `key` = :key AND rawText = :raw")
+    suspend fun resolveReview(pkg: String, key: String, raw: String)
+
+    @Query("SELECT * FROM captured_notifications WHERE status = 'UNCLASSIFIED' ORDER BY postedAt DESC")
+    fun unclassified(): Flow<List<CapturedNotification>>
+
+    @Query("DELETE FROM captured_notifications WHERE status = 'UNCLASSIFIED' AND id NOT IN (SELECT id FROM captured_notifications WHERE status = 'UNCLASSIFIED' ORDER BY postedAt DESC LIMIT :keep)")
+    suspend fun pruneUnclassified(keep: Int)
+
     @Query("UPDATE split_shares SET settledAt = :at WHERE settledAt IS NULL AND LOWER(TRIM(friend)) = LOWER(TRIM(:friend))")
     suspend fun settleFriend(friend: String, at: Long)
 
@@ -93,7 +112,10 @@ interface PlutusDao {
     suspend fun ignoreCapturesOf(id: Long)
 
     @androidx.room.Transaction
-    suspend fun deleteTransaction(id: Long) { ignoreCapturesOf(id); unsettleBillsOf(id); deleteTransactionRow(id) }
+    suspend fun deleteTransaction(id: Long) { ignoreCapturesOf(id); unsettleBillsOf(id); reopenSharesSettledBy(id); deleteTransactionRow(id) }
+
+    @Query("UPDATE split_shares SET settledAt = NULL, settledBy = NULL WHERE settledBy = :id")
+    suspend fun reopenSharesSettledBy(id: Long)
 
     /** A bill auto-marked paid by a payment goes back to unpaid when that payment is deleted. */
     @Query("DELETE FROM bill_payments WHERE transactionId = :id")

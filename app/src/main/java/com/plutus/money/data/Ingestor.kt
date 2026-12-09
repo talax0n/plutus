@@ -15,6 +15,12 @@ import java.time.ZoneId
 import com.plutus.money.domain.BillRef
 import com.plutus.money.domain.Direction
 import com.plutus.money.domain.matchBill
+import com.plutus.money.domain.Candidate
+import com.plutus.money.domain.OpenDebt
+import com.plutus.money.domain.Repayment
+import com.plutus.money.domain.matchRepayment
+import com.plutus.money.domain.redactCodes
+import com.plutus.money.domain.senderOf
 
 class Ingestor(private val db: PlutusDb) {
     private val dao = db.dao()
@@ -23,7 +29,14 @@ class Ingestor(private val db: PlutusDb) {
     suspend fun ingest(pkg: String, key: String, title: String?, text: String?, postedAt: Instant): Long? = db.withTransaction {
         val raw = listOfNotNull(title, text).joinToString("\n")
         when (val parsed = parseBca(title, text)) {
-            ParseResult.NotTransaction -> null
+            ParseResult.NotTransaction -> {
+                val kept = redactCodes(raw)
+                if (kept.isNotBlank() && dao.captureCount(pkg, key, kept, postedAt.toEpochMilli()) == 0) {
+                    dao.insertCapture(CapturedNotification(packageName = pkg, key = key, postedAt = postedAt.toEpochMilli(), rawText = kept, status = CaptureStatus.UNCLASSIFIED))
+                    dao.pruneUnclassified(keep = 50)
+                }
+                null
+            }
             ParseResult.Unrecognized -> {
                 if (dao.captureCount(pkg, key, raw, postedAt.toEpochMilli()) == 0) {
                     dao.insertCapture(CapturedNotification(packageName = pkg, key = key, postedAt = postedAt.toEpochMilli(), rawText = raw, status = CaptureStatus.NEEDS_REVIEW))
@@ -35,6 +48,7 @@ class Ingestor(private val db: PlutusDb) {
     }
 
     private suspend fun ingestTxn(pkg: String, key: String, raw: String, postedAt: Instant, p: ParseResult.Txn): Long? {
+        dao.resolveReview(pkg, key, raw)
         val at = postedAt.toEpochMilli()
         val window = Duration.ofHours(2).toMillis()
         val priors = dao.priorCaptures(pkg, key, at - window, at + window).mapNotNull { n ->
@@ -69,9 +83,30 @@ class Ingestor(private val db: PlutusDb) {
                 ))
                 dao.insertCapture(linked(id))
                 settleBill(id)
+                if (p.direction == Direction.IN) settleRepayment(id, raw)
                 id
             }
         }
+    }
+
+    /** Settles split shares this incoming money repays, when the sender's name and the amount both point to one friend. */
+    private suspend fun settleRepayment(txnId: Long, raw: String) {
+        val t = dao.transaction(txnId) ?: return
+        val open = dao.openSharesOnce().map { OpenDebt(it.id, it.friend, it.amount, it.occurredAt) }
+        val m = matchRepayment(t.amount, senderOf(raw), t.occurredAt, open) as? Repayment.Settle ?: return
+        dao.settleShares(m.shareIds, t.occurredAt, txnId)
+    }
+
+    /** Shares this incoming transaction could repay, for asking the owner when the match isn't certain. */
+    suspend fun repaymentCandidates(txnId: Long): List<Candidate> {
+        val t = dao.transaction(txnId)?.takeIf { it.direction == Direction.IN } ?: return emptyList()
+        val open = dao.openSharesOnce().map { OpenDebt(it.id, it.friend, it.amount, it.occurredAt) }
+        return (matchRepayment(t.amount, null, t.occurredAt, open) as? Repayment.Ask)?.candidates.orEmpty()
+    }
+
+    suspend fun settleRepaymentManually(txnId: Long, shareIds: List<Long>) {
+        val t = dao.transaction(txnId) ?: return
+        dao.settleShares(shareIds, t.occurredAt, txnId)
     }
 
     /** Marks the bill this bank payment most likely paid, and gives the payment the bill's category if it has none. */

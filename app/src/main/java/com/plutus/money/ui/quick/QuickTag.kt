@@ -1,5 +1,7 @@
 package com.plutus.money.ui.quick
 
+import androidx.compose.runtime.rememberCoroutineScope
+import com.plutus.money.domain.Candidate
 import android.content.Intent
 import androidx.compose.foundation.layout.Row
 import com.plutus.money.MainActivity
@@ -233,6 +235,34 @@ private fun SheetContent(t: Transaction, onPick: (Transaction, Long, String) -> 
         val bill by produceState<String?>(null, t.id) { value = AppGraph.dao.billSettledBy(t.id) }
         bill?.let {
             Text("✓ $it bill marked paid", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        }
+        if (!out) {
+            var settled by remember(t.id) { mutableStateOf<String?>(null) }
+            var candidates by remember(t.id) { mutableStateOf(emptyList<Candidate>()) }
+            val scope = rememberCoroutineScope()
+            LaunchedEffect(t.id) {
+                val done = AppGraph.dao.sharesSettledBy(t.id)
+                settled = done.firstOrNull()?.friend
+                if (done.isEmpty()) candidates = AppGraph.ingestor.repaymentCandidates(t.id)
+            }
+            settled?.let {
+                Text("✓ $it paid you back", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+            }
+            if (settled == null && candidates.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Text(if (candidates.size == 1) "Is this ${candidates[0].friend} paying you back?" else "Is this a friend paying you back?", style = MaterialTheme.typography.titleSmall, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                Spacer(Modifier.height(8.dp))
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    candidates.forEach { c ->
+                        Text(
+                            "Yes, ${c.friend}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.primary)
+                                .clickable { scope.launch { AppGraph.ingestor.settleRepaymentManually(t.id, c.shareIds); settled = c.friend } }
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
+                    }
+                }
+            }
         }
         t.bankCategory?.let {
             Text("BCA says: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)

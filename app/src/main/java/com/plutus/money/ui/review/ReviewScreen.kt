@@ -1,5 +1,8 @@
 package com.plutus.money.ui.review
 
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,6 +52,8 @@ fun ReviewScreen(onBack: () -> Unit, onAddManually: (captureId: Long) -> Unit, o
     val scope = rememberCoroutineScope()
     val unparsed by remember { dao.needsReview() }.collectAsState(emptyList())
     val dups by remember { dao.possibleDuplicates() }.collectAsState(emptyList())
+    val other by remember { dao.unclassified() }.collectAsState(emptyList())
+    var showOther by remember { mutableStateOf(false) }
 
     Scaffold(topBar = {
         Box(Modifier.fillMaxWidth().statusBarsPadding().height(48.dp), contentAlignment = Alignment.Center) {
@@ -57,7 +62,7 @@ fun ReviewScreen(onBack: () -> Unit, onAddManually: (captureId: Long) -> Unit, o
         }
     }) { padding ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 24.dp)) {
-            if (unparsed.isEmpty() && dups.isEmpty()) item {
+            if (unparsed.isEmpty() && dups.isEmpty() && other.isEmpty()) item {
                 Text("All clear. Nothing needs review.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp))
             }
             if (unparsed.isNotEmpty()) {
@@ -101,6 +106,35 @@ fun ReviewScreen(onBack: () -> Unit, onAddManually: (captureId: Long) -> Unit, o
                             Row(Modifier.padding(start = 64.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FilledTonalButton(onClick = { scope.launch { dao.clearDuplicateFlag(t.id) } }, shape = CircleShape) { Text("Keep, it's real") }
                                 OutlinedButton(onClick = { scope.launch { dao.deleteTransaction(t.id) } }, shape = CircleShape) { Text("Delete") }
+                            }
+                        }
+                    }
+                }
+            }
+            if (other.isNotEmpty()) {
+                item {
+                    SectionTitle("Other BCA notifications") {
+                        TextButton(onClick = { showOther = !showOther }) { Text(if (showOther) "Hide" else "Show ${other.size}") }
+                    }
+                }
+                item {
+                    Text(
+                        "BCA notifications that weren't a payment Plutus recognised, newest first. Codes are hidden. If money came in and it's listed here, send a screenshot so Plutus can learn the format.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 32.dp, end = 32.dp, bottom = 8.dp),
+                    )
+                }
+                if (showOther) item {
+                    InsetGroup {
+                        other.forEachIndexed { i, n ->
+                            if (i > 0) GroupDivider(start = 16)
+                            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                                Text(
+                                    (if (n.packageName == "com.bca") "BCA mobile" else "myBCA") + " · " +
+                                        java.time.Instant.ofEpochMilli(n.postedAt).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", java.util.Locale.US)),
+                                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(n.rawText.replace("\n", " · "), style = MaterialTheme.typography.bodyMedium)
                             }
                         }
                     }
