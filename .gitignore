@@ -6,3 +6,4 @@ local.properties
 .superpowers/
 .DS_Store
 *.apk
+keystore/

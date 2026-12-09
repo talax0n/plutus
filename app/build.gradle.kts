@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -17,21 +19,26 @@ android {
         versionName = "1.0"
     }
 
+    // The signing key stays off git: keystore/ is ignored. Without keystore/keystore.properties,
+    // builds fall back to the standard debug key (fine for anyone cloning the repo).
+    val signing = rootProject.file("keystore/keystore.properties").takeIf { it.exists() }?.let { f ->
+        Properties().apply { f.inputStream().use { load(it) } }
+    }
     signingConfigs {
-        // Personal sideload: one fixed key so updates install over existing data.
-        create("plutus") {
-            storeFile = rootProject.file("keystore/plutus.jks")
-            storePassword = "REDACTED"
-            keyAlias = "plutus"
-            keyPassword = "REDACTED"
+        if (signing != null) create("plutus") {
+            storeFile = rootProject.file(signing.getProperty("storeFile"))
+            storePassword = signing.getProperty("storePassword")
+            keyAlias = signing.getProperty("keyAlias")
+            keyPassword = signing.getProperty("keyPassword")
         }
     }
 
     buildTypes {
-        debug { signingConfig = signingConfigs.getByName("plutus") }
+        val key = signingConfigs.findByName("plutus") ?: signingConfigs.getByName("debug")
+        debug { signingConfig = key }
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("plutus")
+            signingConfig = key
         }
     }
 
