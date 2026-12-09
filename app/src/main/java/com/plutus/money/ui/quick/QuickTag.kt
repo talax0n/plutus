@@ -128,7 +128,7 @@ object QuickTag {
         ).apply {
             dimAmount = 0.35f
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }
         runCatching { wm.addView(root, lp) }.onSuccess { current = wm to root }
     }

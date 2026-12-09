@@ -11,6 +11,11 @@ version="${1:?usage: scripts/release.sh <version> [release notes]}"
 [[ -z $(git status --porcelain) ]] || { echo "commit or stash your changes first" >&2; exit 1; }
 [[ $(git branch --show-current) == main ]] || { echo "release from main" >&2; exit 1; }
 ! git rev-parse -q --verify "refs/tags/v$version" >/dev/null || { echo "v$version already exists" >&2; exit 1; }
+# The commit being released must have passed CI (tests, lint, build) on GitHub.
+git fetch -q origin main
+[[ $(git rev-parse HEAD) == $(git rev-parse origin/main) ]] || { echo "push main first so CI can check it" >&2; exit 1; }
+ci=$(gh run list --workflow ci.yml --commit "$(git rev-parse HEAD)" --json status,conclusion -q '.[0] | "\(.status) \(.conclusion)"')
+[[ $ci == "completed success" ]] || { echo "CI has not passed on this commit (${ci:-no run yet}); see: gh run list --workflow ci.yml" >&2; exit 1; }
 
 gradle=app/build.gradle.kts
 current=$(sed -nE 's/^ *versionName = "([^"]+)"/\1/p' "$gradle")
@@ -19,7 +24,7 @@ trap 'git checkout -- "$gradle"' ERR
 sed -i.bak -E "s/^( *versionCode = )[0-9]+/\1$code/; s/^( *versionName = )\"[^\"]*\"/\1\"$version\"/" "$gradle" && rm "$gradle.bak"
 echo "Plutus $current -> $version (versionCode $code)"
 
-./gradlew -q testDebugUnitTest assembleRelease
+./gradlew -q testDebugUnitTest lintDebug assembleRelease
 mkdir -p dist
 apk="dist/plutus-$version.apk"
 cp app/build/outputs/apk/release/app-release.apk "$apk"

@@ -10,6 +10,7 @@ Plutus reads the payment notifications from myBCA and BCA mobile, turns each one
 ![Kotlin 2.2](https://img.shields.io/badge/Kotlin-2.2-7F52FF?logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)
 ![Room](https://img.shields.io/badge/Storage-Room%20(SQLite)-003B57?logo=sqlite&logoColor=white)
+[![CI](https://github.com/talax0n/plutus/actions/workflows/ci.yml/badge.svg)](https://github.com/talax0n/plutus/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/talax0n/plutus?label=Download&logo=android)](https://github.com/talax0n/plutus/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
@@ -115,7 +116,7 @@ Releases are signed on the maintainer's machine. The signing key never leaves it
 scripts/release.sh 1.1.0 "What changed, in a line or two"
 ```
 
-The script refuses to run without `keystore/keystore.properties`, with uncommitted changes, or from a branch other than `main`. It bumps `versionCode` and `versionName`, runs the tests, builds and signs the APK, then tags and pushes `v1.1.0` and attaches `plutus-1.1.0.apk` to a GitHub release. Installed copies pick it up on their next check.
+The script refuses to run without `keystore/keystore.properties`, with uncommitted changes, from a branch other than `main`, or before the [CI workflow](.github/workflows/ci.yml) has passed on that exact commit. CI runs the unit tests, Android lint (any lint error fails it) and a release build on every push and pull request. It bumps `versionCode` and `versionName`, runs the tests, builds and signs the APK, then tags and pushes `v1.1.0` and attaches `plutus-1.1.0.apk` to a GitHub release. Installed copies pick it up on their next check.
 
 ## Tech stack
 
