@@ -77,7 +77,7 @@ flowchart LR
 
 ### Updates
 
-When a new release is published, Overview shows a "Plutus x.y.z is available" banner. Tap it, read what changed, then tap **Download** and open the APK to update in place. Your data stays. If you'd rather keep Plutus fully offline, turn off the update check and track releases with [Obtainium](https://github.com/ImranR98/Obtainium) using `https://github.com/talax0n/plutus`.
+When a new release is published, Overview shows a "Plutus x.y.z is available" banner. Tap it, read what changed, and tap **Update now**. Plutus downloads the release, checks it is Plutus at that version, and installs it with Android's own installer. Your data stays. The first time, Android asks you to allow Plutus to install apps (on Xiaomi, confirm the extra warning screen). After that, each update is one tap plus Android's confirmation. Android only accepts the update if it is signed with the same key as the app you have. If you'd rather keep Plutus fully offline, turn off the update check and track releases with [Obtainium](https://github.com/ImranR98/Obtainium) using `https://github.com/talax0n/plutus`.
 
 ### Set up on the phone
 
