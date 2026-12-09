@@ -80,7 +80,7 @@ fun TransactionsScreen(padding: PaddingValues, onOpen: (Long) -> Unit) {
         Period.MONTHLY -> anchor.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.US))
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 88.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 16.dp)) {
         item {
             LargeTitle("Transactions")
             Segmented(

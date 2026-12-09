@@ -28,3 +28,4 @@ fun dayLabel(date: LocalDate, today: LocalDate = LocalDate.now()): String = when
     today.minusDays(1) -> "Yesterday"
     else -> dayFmt.format(date)
 }
+fun formatPlain(amount: Long): String = (if (amount < 0) "-" else "") + group(abs(amount))

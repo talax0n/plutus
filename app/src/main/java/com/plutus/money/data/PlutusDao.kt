@@ -157,12 +157,17 @@ interface PlutusDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun setBalanceAnchor(a: BalanceAnchor)
     @Query("DELETE FROM balance_anchor") suspend fun clearBalanceAnchor()
 
-    /** Net money moved through BCA since [from]: only transactions a bank notification confirmed, so cash entries don't count. */
+    /** Money moved through BCA since [from]: only transactions a bank notification confirmed, so cash entries don't count. */
     @Query("""
-        SELECT COALESCE(SUM(CASE WHEN direction = 'IN' THEN amount ELSE -amount END), 0) FROM transactions t
+        SELECT COALESCE(SUM(CASE WHEN direction = 'IN' THEN amount END), 0) AS moneyIn,
+               COALESCE(SUM(CASE WHEN direction = 'OUT' THEN amount END), 0) AS moneyOut
+        FROM transactions t
         WHERE t.occurredAt >= :from AND EXISTS (SELECT 1 FROM captured_notifications c WHERE c.transactionId = t.id AND c.status = 'LINKED')
     """)
-    fun bankNetSince(from: Long): Flow<Long>
+    fun bankFlowSince(from: Long): Flow<BankFlow>
+
+    @Query("SELECT t.occurredAt, t.amount FROM transactions t WHERE t.occurredAt >= :from AND t.occurredAt < :to AND $SPENDING")
+    fun spendPoints(from: Long, to: Long): Flow<List<com.plutus.money.domain.SpendPoint>>
 
     @Query("SELECT * FROM captured_notifications") suspend fun allCaptures(): List<CapturedNotification>
     @Insert suspend fun insertCaptures(c: List<CapturedNotification>)

@@ -1,6 +1,27 @@
 package com.plutus.money.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.outlined.ReportProblem
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Category
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
@@ -90,32 +111,11 @@ private fun PlutusNav() {
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = {
-            if (onTab) Column {
-                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp, modifier = Modifier.height(72.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())) {
-                    Tab.entries.forEach { t ->
-                        NavigationBarItem(
-                            selected = route == t.route, onClick = { nav.openTab(t.route) },
-                            icon = { Icon(t.icon, null) }, label = { Text(t.label, style = MaterialTheme.typography.labelSmall) },
-                            colors = NavigationBarItemDefaults.colors(
-                                indicatorColor = Color.Transparent,
-                                selectedIconColor = MaterialTheme.colorScheme.primary, selectedTextColor = MaterialTheme.colorScheme.primary,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            ),
-                        )
-                    }
-                }
-            }
-        },
-        floatingActionButton = {
-            if (route == Tab.Home.route || route == Tab.Transactions.route) ExtendedFloatingActionButton(
-                onClick = { nav.navigate("add") }, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text("Add", style = MaterialTheme.typography.labelLarge) },
-                shape = CircleShape, containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
-                elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
-            )
-        },
-    ) { padding ->
+    ) { scaffoldPadding ->
+        // Room under the floating dock so the last rows can scroll clear of it.
+        val padding = PaddingValues(top = scaffoldPadding.calculateTopPadding(), bottom = scaffoldPadding.calculateBottomPadding() + 96.dp)
+        var menu by remember { mutableStateOf(false) }
+        Box(Modifier.fillMaxSize()) {
         NavHost(nav, startDestination = Tab.Home.route) {
             composable(Tab.Home.route) {
                 HomeScreen(
@@ -141,6 +141,72 @@ private fun PlutusNav() {
             }
             composable("review") { ReviewScreen(onBack = { nav.popBackStack() }, onAddManually = { id -> nav.navigate("add?capture=$id") }, onOpen = openTxn) }
             composable("categories") { CategoriesScreen(onBack = { nav.popBackStack() }) }
+        }
+        if (onTab) Dock(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = scaffoldPadding.calculateBottomPadding() + 12.dp),
+            onList = { nav.openTab(Tab.Transactions.route) }, onAdd = { nav.navigate("add") }, onMenu = { menu = true },
+        )
+        }
+        if (menu) MenuSheet(route, onDismiss = { menu = false }) { r -> menu = false; if (r in Tab.entries.map { it.route }) nav.openTab(r) else nav.navigate(r) }
+    }
+}
+
+/** Worthful-style floating dock: three round glass buttons instead of a tab bar. */
+@Composable
+private fun Dock(modifier: Modifier, onList: () -> Unit, onAdd: () -> Unit, onMenu: () -> Unit) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        DockButton(Icons.AutoMirrored.Outlined.ReceiptLong, "Transactions", 58, onList)
+        DockButton(Icons.Outlined.Add, "Add", 70, onAdd, primary = true)
+        DockButton(Icons.Outlined.GridView, "Menu", 58, onMenu)
+    }
+}
+
+@Composable
+private fun DockButton(icon: ImageVector, label: String, size: Int, onClick: () -> Unit, primary: Boolean = false) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        Modifier.size(size.dp).shadow(12.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.25f))
+            .clip(CircleShape)
+            .background(if (primary) scheme.onSurface else if (isSystemInDarkTheme()) scheme.surfaceContainerHighest else scheme.surfaceContainerLow)
+            .border(0.5.dp, scheme.outlineVariant, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, label, Modifier.size((size * 0.42).dp), tint = if (primary) scheme.surface else scheme.onSurface) }
+}
+
+private data class MenuItem(val route: String, val label: String, val icon: ImageVector, val tint: Color)
+
+private val menuItems = listOf(
+    MenuItem("home", "Overview", Icons.Outlined.Home, Color(0xFF30D158)),
+    MenuItem("transactions", "Transactions", Icons.AutoMirrored.Outlined.ReceiptLong, Color(0xFF0A84FF)),
+    MenuItem("budgets", "Budgets", Icons.Outlined.PieChart, Color(0xFFFF9F0A)),
+    MenuItem("categories", "Categories", Icons.Outlined.Category, Color(0xFFBF5AF2)),
+    MenuItem("review", "Review", Icons.Outlined.ReportProblem, Color(0xFFFF453A)),
+    MenuItem("settings", "Settings", Icons.Outlined.Settings, Color(0xFF8E8E93)),
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MenuSheet(current: String?, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            menuItems.chunked(3).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    row.forEach { m ->
+                        val on = m.route == current
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
+                                .background(if (on) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .clickable { onPick(m.route) }.padding(vertical = 18.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Icon(m.icon, null, tint = m.tint, modifier = Modifier.size(26.dp))
+                            Spacer(Modifier.height(8.dp))
+                            Text(m.label, style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+            }
         }
     }
 }

@@ -67,6 +67,10 @@ data class BalanceAnchor(
     val setAt: Long,
 )
 
+data class BankFlow(val moneyIn: Long, val moneyOut: Long) {
+    val net get() = moneyIn - moneyOut
+}
+
 /** A transaction joined with its category, for lists. */
 data class TxnRow(
     val id: Long,

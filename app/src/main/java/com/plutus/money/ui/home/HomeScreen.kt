@@ -1,28 +1,38 @@
 package com.plutus.money.ui.home
 
 import android.content.Context
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForwardIos
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.ReportProblem
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,29 +47,38 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.plutus.money.AppGraph
 import com.plutus.money.capture.ListenerHealth
 import com.plutus.money.data.BalanceAnchor
-import com.plutus.money.data.CategoryKind
+import com.plutus.money.data.BankFlow
+import com.plutus.money.data.CategorySpend
 import com.plutus.money.domain.Pace
 import com.plutus.money.domain.Period
+import com.plutus.money.domain.cumulativeDaily
 import com.plutus.money.domain.dailyAllowance
 import com.plutus.money.domain.pace
+import com.plutus.money.domain.percentChange
 import com.plutus.money.domain.periodRange
-import com.plutus.money.ui.BudgetBar
 import com.plutus.money.ui.GroupDivider
 import com.plutus.money.ui.InsetGroup
-import com.plutus.money.ui.LargeTitle
-import com.plutus.money.ui.Pill
 import com.plutus.money.ui.ProgressRing
 import com.plutus.money.ui.SectionTitle
-import com.plutus.money.ui.Segmented
 import com.plutus.money.ui.TxnItem
 import com.plutus.money.ui.budgets.AmountDialog
+import com.plutus.money.ui.categoryColor
+import com.plutus.money.ui.formatCompact
+import com.plutus.money.ui.formatPlain
 import com.plutus.money.ui.formatRupiah
 import com.plutus.money.ui.rememberNow
 import com.plutus.money.ui.rememberResumeCount
@@ -68,6 +87,20 @@ import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+/** Pastel tile backgrounds from Worthful's overview, with muted dark-mode twins. */
+private class Tiles(val pink: Color, val pinkInk: Color, val peach: Color, val peachInk: Color, val beige: Color, val blue: Color, val hero: Color, val onHero: Color)
+
+@Composable
+private fun tiles() = if (isSystemInDarkTheme()) Tiles(
+    pink = Color(0xFF33202A), pinkInk = Color(0xFFE58AAE), peach = Color(0xFF33251C), peachInk = Color(0xFFE0703C),
+    beige = Color(0xFF2E2A1C), blue = Color(0xFF1B2533), hero = Color(0xFF1C1C1E), onHero = Color.White,
+) else Tiles(
+    pink = Color(0xFFF6DCE6), pinkInk = Color(0xFFB5577B), peach = Color(0xFFF6E3D7), peachInk = Color(0xFF9C4320),
+    beige = Color(0xFFEEE8D5), blue = Color(0xFFDDE6F3), hero = Color.Black, onHero = Color.White,
+)
+
+private val periodLabel = mapOf(Period.DAILY to "Today", Period.WEEKLY to "This week", Period.MONTHLY to "This month")
 
 @Composable
 fun HomeScreen(
@@ -82,22 +115,38 @@ fun HomeScreen(
     val ctx = LocalContext.current
     val now = rememberNow()
     val today = now.toLocalDate()
+    var period by rememberSaveable { mutableStateOf(Period.MONTHLY) }
     val ranges = remember(today, now.zone) { Period.entries.associateWith { p -> periodRange(p, now).let { it.first.toEpochMilli() to it.second.toEpochMilli() } } }
+    val r = ranges.getValue(period)
     val month = ranges.getValue(Period.MONTHLY)
-    val spent = Period.entries.associateWith { p -> val r = ranges.getValue(p); remember(r) { dao.spentBetween(r.first, r.second) }.collectAsState(0L).value }
-    val inMonth by remember(month) { dao.incomeBetween(month.first, month.second) }.collectAsState(0L)
+    val spent = Period.entries.associateWith { p -> val x = ranges.getValue(p); remember(x) { dao.spentBetween(x.first, x.second) }.collectAsState(0L).value }
+    val income by remember(r) { dao.incomeBetween(r.first, r.second) }.collectAsState(0L)
     val budgets by remember { dao.budgets() }.collectAsState(emptyList())
-    val categories by remember { dao.categories() }.collectAsState(emptyList())
-    val byCategory by remember(month) { dao.spendByCategory(month.first, month.second) }.collectAsState(emptyList())
-    val recent by remember { dao.recent(8) }.collectAsState(emptyList())
+    val byCategory by remember(r) { dao.spendByCategory(r.first, r.second) }.collectAsState(emptyList())
+    val recent by remember { dao.recent(6) }.collectAsState(emptyList())
     val reviewCount by remember { dao.reviewCount() }.collectAsState(0)
+
+    // Trend compares this period day by day with the one before; "Today" has no daily shape, so it trends the month.
+    val trendPeriod = if (period == Period.DAILY) Period.MONTHLY else period
+    val trendStart = remember(trendPeriod, today) { if (trendPeriod == Period.MONTHLY) today.withDayOfMonth(1) else today.with(java.time.DayOfWeek.MONDAY) }
+    val prevStart = remember(trendStart, trendPeriod) { if (trendPeriod == Period.MONTHLY) trendStart.minusMonths(1) else trendStart.minusWeeks(1) }
+    val trendDays = if (trendPeriod == Period.MONTHLY) trendStart.lengthOfMonth() else 7
+    val prevDays = if (trendPeriod == Period.MONTHLY) prevStart.lengthOfMonth() else 7
+    val ms = { d: java.time.LocalDate -> d.atStartOfDay(now.zone).toInstant().toEpochMilli() }
+    val curPts by remember(trendStart) { dao.spendPoints(ms(trendStart), ms(trendStart.plusDays(trendDays.toLong()))) }.collectAsState(emptyList())
+    val prevPts by remember(prevStart) { dao.spendPoints(ms(prevStart), ms(prevStart.plusDays(prevDays.toLong()))) }.collectAsState(emptyList())
+    val cur = cumulativeDaily(curPts, trendStart, trendDays, now.zone)
+    val prev = cumulativeDaily(prevPts, prevStart, prevDays, now.zone)
+    val dayIndex = java.time.temporal.ChronoUnit.DAYS.between(trendStart, today).toInt().coerceIn(0, trendDays - 1)
+
     val anchor by remember { dao.balanceAnchor() }.collectAsState(null)
-    val bankNet by remember(anchor?.setAt) { dao.bankNetSince(anchor?.setAt ?: Long.MAX_VALUE) }.collectAsState(0L)
-    val balance = anchor?.let { it.amount + bankNet }
+    val sinceAnchor by remember(anchor?.setAt) { dao.bankFlowSince(anchor?.setAt ?: Long.MAX_VALUE) }.collectAsState(BankFlow(0, 0))
+    val monthFrom = maxOf(month.first, anchor?.setAt ?: month.first)
+    val thisMonth by remember(monthFrom) { dao.bankFlowSince(monthFrom) }.collectAsState(BankFlow(0, 0))
+    val balance = anchor?.let { it.amount + sinceAnchor.net }
     val prefs = remember { ctx.getSharedPreferences("plutus", Context.MODE_PRIVATE) }
     var hidden by remember { mutableStateOf(prefs.getBoolean("hideBalance", false)) }
     var editingBalance by remember { mutableStateOf(false) }
-    var period by rememberSaveable { mutableStateOf(Period.DAILY) }
     val scope = rememberCoroutineScope()
 
     fun limitOf(p: Period, c: Long? = null) = budgets.firstOrNull { it.period == p && it.categoryId == c }?.limit
@@ -105,6 +154,10 @@ fun HomeScreen(
     val spentToday = spent.getValue(Period.DAILY)
     // Fixed at the start of the day, so today's spending shows against it.
     val dailyBudget = limitOf(Period.DAILY) ?: dailyAllowance(monthly, spent.getValue(Period.MONTHLY) - spentToday, today)
+    val limit = if (period == Period.DAILY) dailyBudget else limitOf(period)
+    val nowMs = now.toInstant().toEpochMilli()
+    val elapsed = ((nowMs - r.first).toDouble() / (r.second - r.first)).coerceIn(0.0, 1.0)
+    val daysLeft = Duration.ofMillis(r.second - nowMs).toDays().toInt() + 1
 
     val resumes = rememberResumeCount()
     val captureState = remember(resumes) {
@@ -114,67 +167,109 @@ fun HomeScreen(
             else -> null
         }
     }
+    val t = tiles()
 
     if (editingBalance) AmountDialog("Current BCA balance", balance?.coerceAtLeast(0), allowClear = false, onDismiss = { editingBalance = false }) { v ->
         editingBalance = false
         if (v != null) scope.launch { dao.setBalanceAnchor(BalanceAnchor(amount = v, setAt = System.currentTimeMillis())) }
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 96.dp)) {
-        item { LargeTitle("Plutus", now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.US))) }
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Overview", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
+                PeriodPill(period) { period = it }
+            }
+        }
         captureState?.let { msg -> item { Banner(Icons.Outlined.NotificationsOff, msg, onFixCapture) } }
         if (reviewCount > 0) item { Banner(Icons.Outlined.ReportProblem, "$reviewCount item${if (reviewCount > 1) "s" else ""} need${if (reviewCount == 1) "s" else ""} review", onReview) }
 
+        item { Hero(t, period, spent.getValue(period), limit, daysLeft, onBudgets) }
+
         item {
-            BalanceCard(balance, hidden, onToggleHidden = { hidden = !hidden; prefs.edit().putBoolean("hideBalance", hidden).apply() }, onEdit = { editingBalance = true })
+            Tile(t.pink, Modifier.padding(horizontal = 16.dp)) {
+                val change = percentChange(cur[dayIndex], prev[dayIndex.coerceAtMost(prevDays - 1)])
+                Row(verticalAlignment = Alignment.Top) {
+                    Text("Trend", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    change?.let {
+                        Text(
+                            "${if (it <= 0) "↓" else "↑"} ${kotlin.math.abs(it)}% vs ${if (trendPeriod == Period.MONTHLY) prevStart.month.getDisplayName(java.time.format.TextStyle.SHORT, Locale.US) else "last week"}",
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
+                }
+                Text(formatCompact(cur[dayIndex]), style = MaterialTheme.typography.displaySmall)
+                Spacer(Modifier.height(8.dp))
+                TrendChart(cur.take(dayIndex + 1), prev, trendDays, t.pinkInk, Modifier.fillMaxWidth().height(90.dp))
+            }
         }
 
         item {
-            Segmented(
-                listOf(Period.DAILY to "Today", Period.WEEKLY to "Week", Period.MONTHLY to "Month"), period, { period = it },
-                Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 10.dp),
-            )
-            val r = ranges.getValue(period)
-            val nowMs = now.toInstant().toEpochMilli()
-            SpendCard(
-                period = period,
-                spent = spent.getValue(period),
-                limit = if (period == Period.DAILY) dailyBudget else limitOf(period),
-                elapsed = ((nowMs - r.first).toDouble() / (r.second - r.first)).coerceIn(0.0, 1.0),
-                daysLeft = Duration.ofMillis(r.second - nowMs).toDays().toInt() + 1,
-                onClick = onBudgets,
-            )
-        }
-
-        val catRows = categories.filter { it.kind == CategoryKind.EXPENSE && !it.excludeFromSpending }
-            .map { c -> Triple(c, byCategory.firstOrNull { it.categoryId == c.id }?.total ?: 0L, limitOf(Period.MONTHLY, c.id)) }
-            .filter { (_, s, l) -> s > 0 || l != null }
-            .sortedByDescending { (_, s, _) -> s }
-        if (catRows.isNotEmpty()) {
-            item { SectionTitle("Categories") }
-            item {
-                InsetGroup {
-                    catRows.forEachIndexed { i, (c, s, l) ->
-                        if (i > 0) GroupDivider(start = 68)
-                        CategoryRow(c.name, c.icon, s, l, onBudgets)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(280.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Tile(t.peach, Modifier.weight(1f).fillMaxHeight()) {
+                    val total = byCategory.sumOf { it.total }
+                    val top = byCategory.firstOrNull()
+                    Text("Top Category", style = MaterialTheme.typography.titleSmall)
+                    if (top == null || total == 0L) {
+                        Text("Nothing spent yet", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        Text(formatCompact(top.total), style = MaterialTheme.typography.headlineSmall.amount)
+                        Text("${top.name ?: "Uncategorized"} · ${top.total * 100 / total}%", style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.height(10.dp))
+                        Treemap(byCategory.take(4), total, t.peachInk, Modifier.fillMaxWidth().weight(1f))
+                    }
+                }
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Tile(t.beige, Modifier.fillMaxWidth().weight(1f).clickable(onClick = onBudgets)) {
+                        Text("Budget", style = MaterialTheme.typography.titleSmall)
+                        if (limit == null) {
+                            Text("Not set", style = MaterialTheme.typography.headlineSmall)
+                            Text("Tap to add one", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else {
+                            val left = limit - spent.getValue(period)
+                            val perDay = if (period == Period.DAILY) left else left / daysLeft.coerceAtLeast(1)
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                Text(formatCompact(perDay.coerceAtLeast(0)), style = MaterialTheme.typography.headlineSmall.amount)
+                                Text(" / day", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(bottom = 3.dp))
+                            }
+                            val p = pace(spent.getValue(period), limit, elapsed)
+                            Text(
+                                when (p) { Pace.ON_PACE -> "On pace"; Pace.TOO_FAST -> "Too fast"; Pace.OVER -> "Over budget" },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = when (p) { Pace.ON_PACE -> MaterialTheme.colorScheme.onSurfaceVariant; Pace.TOO_FAST -> MaterialTheme.colorScheme.tertiary; Pace.OVER -> MaterialTheme.colorScheme.error },
+                            )
+                            Spacer(Modifier.weight(1f))
+                            PaceStrip(spent.getValue(period), limit, elapsed.toFloat())
+                        }
+                    }
+                    Tile(t.blue, Modifier.fillMaxWidth().weight(1f)) {
+                        Text("Money Flow", style = MaterialTheme.typography.titleSmall)
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(formatCompact(income), style = MaterialTheme.typography.headlineSmall.amount)
+                            Text(" in", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(bottom = 3.dp))
+                        }
+                        Text("${formatCompact(spent.getValue(period))} out", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (income == 0L) "No income yet" else "Net ${formatCompact(income - spent.getValue(period))}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
         }
 
         item {
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                FlowTile("Money in", inMonth, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
-                FlowTile("Money out", spent.getValue(Period.MONTHLY), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
-            }
+            BalanceCard(
+                balance, hidden, thisMonth, startLabel = if ((anchor?.setAt ?: Long.MAX_VALUE) <= month.first) "Start of month" else "When you set it",
+                onToggleHidden = { hidden = !hidden; prefs.edit().putBoolean("hideBalance", hidden).apply() }, onEdit = { editingBalance = true },
+            )
         }
 
-        item {
-            SectionTitle("Recent") { TextButton(onClick = onSeeAll) { Text("See all", style = MaterialTheme.typography.bodyLarge) } }
-        }
+        item { SectionTitle("Recent") { TextButton(onClick = onSeeAll) { Text("See all", style = MaterialTheme.typography.bodyLarge) } } }
         item {
             if (recent.isEmpty()) Text(
-                "No transactions yet. Pay with myBCA or BCA mobile and they'll appear here, or tap Add for cash.",
+                "No transactions yet. Pay with myBCA or BCA mobile and they'll appear here, or tap + for cash.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
             ) else InsetGroup {
@@ -188,80 +283,136 @@ fun HomeScreen(
 }
 
 @Composable
-private fun BalanceCard(balance: Long?, hidden: Boolean, onToggleHidden: () -> Unit, onEdit: () -> Unit) {
-    InsetGroup(Modifier.clickable(onClick = onEdit)) {
-        Column(Modifier.padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 18.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("BCA balance", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                if (balance != null) IconButton(onClick = onToggleHidden) {
-                    Icon(
-                        if (hidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                        if (hidden) "Show balance" else "Hide balance",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+private fun PeriodPill(period: Period, onPick: (Period) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerLow).clickable { open = true }.padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(periodLabel.getValue(period), style = MaterialTheme.typography.labelLarge)
+            Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.size(18.dp))
+        }
+        DropdownMenu(open, { open = false }, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            periodLabel.forEach { (p, label) -> DropdownMenuItem(text = { Text(label) }, onClick = { open = false; onPick(p) }) }
+        }
+    }
+}
+
+@Composable
+private fun Hero(t: Tiles, period: Period, spent: Long, limit: Long?, daysLeft: Int, onClick: () -> Unit) {
+    val dim = t.onHero.copy(alpha = 0.7f)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(22.dp)).background(t.hero).clickable(onClick = onClick).padding(20.dp)) {
+        val tail = if (period == Period.DAILY) "resets at midnight" else "$daysLeft day${if (daysLeft != 1) "s" else ""} left"
+        if (limit == null) {
+            Text("Spent · $tail", style = MaterialTheme.typography.bodyMedium, color = dim)
+            Text(formatPlain(spent), style = MaterialTheme.typography.displayMedium, color = t.onHero)
+            Text("No ${periodLabel.getValue(period).lowercase()} budget · tap to set one", style = MaterialTheme.typography.bodySmall, color = dim)
+        } else {
+            val left = limit - spent
+            Text(if (left >= 0) "Left to spend · $tail" else "Over budget · $tail", style = MaterialTheme.typography.bodyMedium, color = dim)
+            Text(formatPlain(kotlin.math.abs(left)), style = MaterialTheme.typography.displayMedium, color = if (left < 0) MaterialTheme.colorScheme.error else t.onHero)
+            Text("${formatCompact(spent)} spent · ${formatCompact(limit)} budget", style = MaterialTheme.typography.bodySmall, color = dim)
+        }
+    }
+}
+
+@Composable
+private fun Tile(color: Color, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.clip(RoundedCornerShape(20.dp)).background(color).padding(14.dp), content = content)
+}
+
+/** Cumulative spending so far (filled) over the previous period's full curve (dashed). */
+@Composable
+private fun TrendChart(current: List<Long>, previous: List<Long>, days: Int, ink: Color, modifier: Modifier) {
+    val muted = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+    Canvas(modifier) {
+        val max = maxOf(current.maxOrNull() ?: 0L, previous.maxOrNull() ?: 0L, 1L).toFloat()
+        fun pt(i: Int, v: Long, n: Int) = Offset(size.width * i / (maxOf(n, days) - 1).coerceAtLeast(1), size.height * (1 - v / max))
+        if (previous.size > 1) {
+            val p = Path().apply { previous.forEachIndexed { i, v -> pt(i, v, previous.size).let { if (i == 0) moveTo(it.x, it.y) else lineTo(it.x, it.y) } } }
+            drawPath(p, muted, style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f))))
+        }
+        if (current.isNotEmpty()) {
+            val line = Path().apply { current.forEachIndexed { i, v -> pt(i, v, days).let { if (i == 0) moveTo(it.x, it.y) else lineTo(it.x, it.y) } } }
+            val area = Path().apply { addPath(line); lineTo(pt(current.lastIndex, 0, days).x, size.height); lineTo(0f, size.height); close() }
+            drawPath(area, ink.copy(alpha = 0.3f))
+            drawPath(line, ink, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+        }
+    }
+}
+
+/** Biggest category on the left, the next few stacked on the right, sized by share. */
+@Composable
+private fun Treemap(cats: List<CategorySpend>, total: Long, ink: Color, modifier: Modifier) {
+    val first = cats.first()
+    val rest = cats.drop(1)
+    val share = (first.total.toFloat() / total).coerceIn(0.35f, if (rest.isEmpty()) 1f else 0.75f)
+    Row(modifier.clip(RoundedCornerShape(10.dp)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Box(Modifier.weight(share).fillMaxHeight().background(ink).padding(8.dp)) {
+            Text("${first.name ?: "Other"}\n${first.total * 100 / total}%", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = Color.White)
+        }
+        if (rest.isNotEmpty()) Column(Modifier.weight(1 - share).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            val restTotal = rest.sumOf { it.total }.coerceAtLeast(1)
+            rest.forEachIndexed { i, c ->
+                Box(Modifier.fillMaxWidth().weight(maxOf(c.total.toFloat() / restTotal, 0.15f)).background(ink.copy(alpha = 0.55f - i * 0.12f)).padding(6.dp)) {
+                    Text("${c.total * 100 / total}%", style = MaterialTheme.typography.labelSmall, color = Color.White)
                 }
             }
+        }
+    }
+}
+
+/** Spent bar with a "Today" tick at where an even spread would be. */
+@Composable
+private fun PaceStrip(spent: Long, limit: Long, mark: Float) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    val over = spent > limit
+    val fill = if (over) MaterialTheme.colorScheme.error else ink.copy(alpha = 0.25f)
+    Canvas(Modifier.fillMaxWidth().height(18.dp)) {
+        val frac = if (limit <= 0) 0f else (spent.toFloat() / limit).coerceIn(0f, 1f)
+        drawRect(fill, Offset(0f, 0f), androidx.compose.ui.geometry.Size(size.width * frac, size.height))
+        val x = size.width * mark.coerceIn(0f, 1f)
+        drawLine(ink, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
+    }
+    Text("Today", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun BalanceCard(balance: Long?, hidden: Boolean, month: BankFlow, startLabel: String, onToggleHidden: () -> Unit, onEdit: () -> Unit) {
+    InsetGroup(Modifier.clickable(onClick = onEdit)) {
+        Column(Modifier.padding(start = 18.dp, end = 14.dp, top = 14.dp, bottom = 14.dp)) {
+            Text(if (balance == null) "BCA balance" else "Remaining · BCA", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (balance == null) {
                 Text("Set your balance", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.height(2.dp))
                 Text("Type what myBCA shows once. Plutus keeps it up to date from your BCA payments.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
-                Text(if (hidden) "Rp ••••••" else formatRupiah(balance), style = MaterialTheme.typography.displaySmall)
-                Text("Tap to correct it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    }
-}
-
-@Composable
-private fun SpendCard(period: Period, spent: Long, limit: Long?, elapsed: Double, daysLeft: Int, onClick: () -> Unit) {
-    val label = when (period) { Period.DAILY -> "today"; Period.WEEKLY -> "this week"; Period.MONTHLY -> "this month" }
-    InsetGroup(Modifier.clickable(onClick = onClick)) {
-        Column(Modifier.padding(20.dp)) {
-            if (limit == null) {
-                Text("Spent $label", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(formatRupiah(spent), style = MaterialTheme.typography.displayMedium)
-                Spacer(Modifier.height(6.dp))
-                Text("No ${period.name.lowercase()} budget. Tap to set one.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 return@Column
             }
-            val left = limit - spent
-            Text(if (left >= 0) "Left to spend $label" else "Over budget $label", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    formatRupiah(kotlin.math.abs(left)), style = MaterialTheme.typography.displayMedium,
-                    color = if (left < 0) MaterialTheme.colorScheme.error else Color.Unspecified,
-                )
-                Spacer(Modifier.width(10.dp))
-                when (pace(spent, limit, elapsed)) {
-                    Pace.ON_PACE -> Pill("On pace", MaterialTheme.colorScheme.primary)
-                    Pace.TOO_FAST -> Pill("Too fast", MaterialTheme.colorScheme.tertiary)
-                    Pace.OVER -> Pill("Over", MaterialTheme.colorScheme.error)
+                Text(if (hidden) "••••••••" else formatPlain(balance), style = MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f))
+                Box(
+                    Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(onClick = onToggleHidden),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(if (hidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, if (hidden) "Show balance" else "Hide balance", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Spacer(Modifier.height(14.dp))
-            BudgetBar(spent, limit, paceMark = elapsed.toFloat())
-            Spacer(Modifier.height(6.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("${if (limit > 0) spent * 100 / limit else 0}% spent", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
-                    if (period == Period.DAILY) "Resets at midnight" else "$daysLeft day${if (daysLeft != 1) "s" else ""} left",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(Modifier.height(14.dp))
-            StatRow("Budget", formatRupiah(limit))
-            StatRow("Spent", formatRupiah(spent))
-            if (period != Period.DAILY) StatRow("Safe to spend", "${formatRupiah((left / daysLeft.coerceAtLeast(1)).coerceAtLeast(0))} / day")
+            HorizontalDivider(Modifier.padding(vertical = 10.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+            val start = balance - month.net
+            fun mask(v: Long) = if (hidden) "••••" else formatPlain(v)
+            StatRow(startLabel, mask(start))
+            StatRow("Money in", mask(month.moneyIn))
+            StatRow("Used", mask(month.moneyOut), if (start > 0 && !hidden) "${month.moneyOut * 100 / start}%" else null)
         }
     }
 }
 
 @Composable
-private fun StatRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodyMedium.amount)
+private fun StatRow(label: String, value: String, hint: String? = null) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        hint?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant); Spacer(Modifier.width(10.dp)) }
+        Text(value, style = MaterialTheme.typography.bodyMedium.amount.copy(fontWeight = FontWeight.SemiBold))
     }
 }
 
@@ -291,18 +442,9 @@ fun CategoryRow(name: String, icon: String, spent: Long, limit: Long?, onClick: 
 }
 
 @Composable
-private fun FlowTile(label: String, amount: Long, color: Color, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp)) {
-        Text("$label · month", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(4.dp))
-        Text(formatRupiah(amount), style = MaterialTheme.typography.titleMedium.amount, color = color)
-    }
-}
-
-@Composable
 private fun Banner(icon: ImageVector, text: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp).clip(RoundedCornerShape(16.dp))
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.errorContainer).clickable(onClick = onClick).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
