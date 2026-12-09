@@ -1,5 +1,6 @@
 package com.plutus.money.ui.add
 
+import androidx.compose.material3.Switch
 import com.plutus.money.ui.Segmented
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -89,6 +90,7 @@ fun AddScreen(editId: Long?, fromCaptureId: Long? = null, onDone: () -> Unit) {
     var digits by rememberSaveable { mutableStateOf("") }
     var categoryId by rememberSaveable { mutableStateOf<Long?>(null) }
     var note by rememberSaveable { mutableStateOf("") }
+    var owed by rememberSaveable { mutableStateOf(false) }
     var date by rememberSaveable { mutableStateOf(LocalDate.now().toEpochDay()) }
     var showDate by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -97,7 +99,7 @@ fun AddScreen(editId: Long?, fromCaptureId: Long? = null, onDone: () -> Unit) {
         val t = editId?.let { dao.transaction(it) } ?: return@LaunchedEffect
         loaded = t
         matched = t.source == Source.MANUAL && dao.capturesFor(t.id).isNotEmpty()
-        direction = t.direction; digits = t.amount.toString(); categoryId = t.categoryId; note = t.note.orEmpty()
+        direction = t.direction; digits = t.amount.toString(); categoryId = t.categoryId; note = t.note.orEmpty(); owed = t.owedBack
         date = Instant.ofEpochMilli(t.occurredAt).atZone(zone).toLocalDate().toEpochDay()
     }
 
@@ -116,10 +118,10 @@ fun AddScreen(editId: Long?, fromCaptureId: Long? = null, onDone: () -> Unit) {
             else -> day.atTime(LocalTime.NOON).atZone(zone).toInstant().toEpochMilli()
         }
         if (old == null) AppGraph.db.withTransaction {
-            dao.insert(Transaction(amount = amount, direction = direction, occurredAt = occurredAt, categoryId = categoryId, note = note.ifBlank { null }, source = Source.MANUAL))
+            dao.insert(Transaction(amount = amount, direction = direction, occurredAt = occurredAt, categoryId = categoryId, note = note.ifBlank { null }, source = Source.MANUAL, owedBack = owed && direction == Direction.OUT))
             fromCaptureId?.let { dao.dismissCapture(it) } // the unreadable alert is resolved only once its entry exists
         } else {
-            dao.update(old.copy(amount = amount, direction = direction, occurredAt = occurredAt, note = note.ifBlank { null }))
+            dao.update(old.copy(amount = amount, direction = direction, occurredAt = occurredAt, note = note.ifBlank { null }, owedBack = owed && direction == Direction.OUT))
             if (categoryId != old.categoryId) AppGraph.ingestor.setCategory(old.id, categoryId)
         }
         onDone()
@@ -190,6 +192,14 @@ fun AddScreen(editId: Long?, fromCaptureId: Long? = null, onDone: () -> Unit) {
                 label = { Text(LocalDate.ofEpochDay(date).let { if (it == LocalDate.now()) "Today" else it.format(DateTimeFormatter.ofPattern("d MMM", Locale.US)) }) },
                 leadingIcon = { Icon(Icons.Outlined.CalendarToday, null, Modifier.size(18.dp)) },
             )
+        }
+
+        if (direction == Direction.OUT) Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(CircleShape).clickable { owed = !owed }.padding(horizontal = 12.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("To be paid back", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Switch(owed, { owed = it })
         }
 
         Spacer(Modifier.weight(1f))

@@ -67,6 +67,9 @@ import com.plutus.money.domain.Period
 import com.plutus.money.ui.add.AddScreen
 import com.plutus.money.ui.budgets.BudgetsScreen
 import com.plutus.money.ui.bills.BillsScreen
+import com.plutus.money.ui.spending.OwedScreen
+import com.plutus.money.ui.spending.SpendingScreen
+import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.CalendarMonth
 import com.plutus.money.ui.categories.CategoriesScreen
 import com.plutus.money.ui.home.HomeScreen
@@ -79,6 +82,7 @@ import androidx.compose.ui.platform.LocalContext
 
 private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     Home("home", "Home", Icons.Outlined.Home),
+    Spending("spending", "Spending", Icons.Outlined.BarChart),
     Transactions("transactions", "Transactions", Icons.AutoMirrored.Outlined.ReceiptLong),
     Budgets("budgets", "Budgets", Icons.Outlined.PieChart),
     Bills("bills", "Bills", Icons.Outlined.CalendarMonth),
@@ -126,6 +130,8 @@ private fun PlutusNav() {
                     onReview = { nav.navigate("review") }, onFixCapture = { openNotificationAccess(ctx) }, onBudgets = { nav.openTab(Tab.Budgets.route) }, onBills = { nav.openTab(Tab.Bills.route) },
                 )
             }
+            composable(Tab.Spending.route) { SpendingScreen(padding, onOpenTransaction = openTxn, onOwed = { nav.navigate("owed") }) }
+            composable("owed") { OwedScreen(onBack = { nav.popBackStack() }, onOpenTransaction = openTxn) }
             composable(Tab.Transactions.route) { TransactionsScreen(padding, onOpen = openTxn) }
             composable(Tab.Budgets.route) { BudgetsScreen(padding) }
             composable(Tab.Bills.route) { BillsScreen(padding) }
@@ -148,7 +154,7 @@ private fun PlutusNav() {
         }
         if (onTab) Dock(
             Modifier.align(Alignment.BottomCenter).padding(bottom = scaffoldPadding.calculateBottomPadding() + 12.dp),
-            onList = { nav.openTab(Tab.Transactions.route) }, onAdd = { nav.navigate("add") }, onMenu = { menu = true },
+            onList = { nav.openTab(Tab.Spending.route) }, onAdd = { nav.navigate("add") }, onMenu = { menu = true },
         )
         }
         if (menu) MenuSheet(route, onDismiss = { menu = false }) { r -> menu = false; if (r in Tab.entries.map { it.route }) nav.openTab(r) else nav.navigate(r) }
@@ -159,7 +165,7 @@ private fun PlutusNav() {
 @Composable
 private fun Dock(modifier: Modifier, onList: () -> Unit, onAdd: () -> Unit, onMenu: () -> Unit) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        DockButton(Icons.AutoMirrored.Outlined.ReceiptLong, "Transactions", 58, onList)
+        DockButton(Icons.Outlined.BarChart, "Spending", 58, onList)
         DockButton(Icons.Outlined.Add, "Add", 70, onAdd, primary = true)
         DockButton(Icons.Outlined.GridView, "Menu", 58, onMenu)
     }
@@ -182,6 +188,7 @@ private data class MenuItem(val route: String, val label: String, val icon: Imag
 
 private val menuItems = listOf(
     MenuItem("home", "Overview", Icons.Outlined.Home, Color(0xFF30D158)),
+    MenuItem("spending", "Spending", Icons.Outlined.BarChart, Color(0xFF64D2FF)),
     MenuItem("transactions", "Transactions", Icons.AutoMirrored.Outlined.ReceiptLong, Color(0xFF0A84FF)),
     MenuItem("budgets", "Budgets", Icons.Outlined.PieChart, Color(0xFFFF9F0A)),
     MenuItem("bills", "Bills", Icons.Outlined.CalendarMonth, Color(0xFFFF375F)),

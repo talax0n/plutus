@@ -40,7 +40,7 @@ fun encodeBackup(d: BackupData, exportedAt: Instant): String = JSONObject().appl
     put("transactions", d.transactions.toJson {
         put("id", it.id); put("amount", it.amount); put("direction", it.direction.name); put("occurredAt", it.occurredAt)
         putN("categoryId", it.categoryId); putN("bankCategory", it.bankCategory); putN("note", it.note); put("source", it.source.name)
-        putN("sourceApp", it.sourceApp); putN("rawText", it.rawText); put("possibleDuplicate", it.possibleDuplicate)
+        putN("sourceApp", it.sourceApp); putN("rawText", it.rawText); put("possibleDuplicate", it.possibleDuplicate); put("owedBack", it.owedBack)
     })
     put("captures", d.captures.toJson {
         put("id", it.id); put("packageName", it.packageName); put("key", it.key); put("postedAt", it.postedAt)
@@ -81,7 +81,7 @@ fun decodeBackup(json: String): DecodeResult = try {
         rules = o.list("rules") { BankCategoryRule(getString("bankCategory"), getLong("categoryId")) },
         transactions = o.list("transactions") {
             Transaction(getLong("id"), getLong("amount"), Direction.valueOf(getString("direction")), getLong("occurredAt"), long("categoryId"),
-                str("bankCategory"), str("note"), Source.valueOf(getString("source")), str("sourceApp"), str("rawText"), getBoolean("possibleDuplicate"))
+                str("bankCategory"), str("note"), Source.valueOf(getString("source")), str("sourceApp"), str("rawText"), getBoolean("possibleDuplicate"), optBoolean("owedBack", false))
         },
         captures = o.list("captures") {
             CapturedNotification(getLong("id"), getString("packageName"), getString("key"), getLong("postedAt"), getString("rawText"), long("transactionId"), CaptureStatus.valueOf(getString("status")))

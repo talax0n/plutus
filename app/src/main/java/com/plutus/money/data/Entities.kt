@@ -1,5 +1,6 @@
 package com.plutus.money.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -24,6 +25,8 @@ data class Transaction(
     val sourceApp: String? = null,
     val rawText: String? = null,
     val possibleDuplicate: Boolean = false,
+    /** Money lent out that the owner expects back; cleared when it is repaid. */
+    @ColumnInfo(defaultValue = "0") val owedBack: Boolean = false,
 )
 
 @Entity(tableName = "categories")
@@ -105,6 +108,7 @@ data class TxnRow(
     val source: Source,
     val possibleDuplicate: Boolean,
     val matched: Boolean,
+    val owedBack: Boolean = false,
 )
 
 data class CategorySpend(val categoryId: Long?, val name: String?, val icon: String?, val total: Long)

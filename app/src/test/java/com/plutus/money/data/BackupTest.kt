@@ -15,7 +15,7 @@ class BackupTest {
         rules = listOf(BankCategoryRule("makanan", 1)),
         transactions = listOf(
             Transaction(1, 26000, Direction.OUT, 1_765_000_000_000, 1, "Makanan", null, Source.NOTIFICATION, "com.bca", "BCA mobile\nFinancial Diary: x"),
-            Transaction(2, 15000, Direction.OUT, 1_765_000_100_000, null, null, "parkir \"cash\"", Source.MANUAL, possibleDuplicate = true),
+            Transaction(2, 15000, Direction.OUT, 1_765_000_100_000, null, null, "parkir \"cash\"", Source.MANUAL, possibleDuplicate = true, owedBack = true),
         ),
         captures = listOf(CapturedNotification(1, "com.bca", "0|com.bca|0|FCM|1", 1_765_000_000_000, "BCA mobile\nFinancial Diary: x", 1, CaptureStatus.LINKED)),
         balance = BalanceAnchor(amount = 4_250_000, setAt = 1_764_999_000_000),
@@ -52,6 +52,14 @@ class BackupTest {
     @Test fun decode_rejectsBillPaymentForMissingTransaction() {
         val bad = encodeBackup(data.copy(billPayments = listOf(BillPayment(1, "2026-12", 0, transactionId = 99))), Instant.EPOCH)
         assertTrue(decodeBackup(bad) is DecodeResult.Error)
+    }
+
+    @Test fun decode_olderBackupWithoutOwedBack_defaultsToFalse() {
+        val o = JSONObject(encodeBackup(data, Instant.EPOCH))
+        val txns = o.getJSONArray("transactions")
+        for (i in 0 until txns.length()) txns.getJSONObject(i).remove("owedBack")
+        val r = decodeBackup(o.toString()) as DecodeResult.Ok
+        assertEquals(listOf(false, false), r.data.transactions.map { it.owedBack })
     }
 
     @Test fun decode_rejectsNegativeBalance() {

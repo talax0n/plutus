@@ -44,3 +44,19 @@ fun dayLevel(amount: Long, dailyShare: Long, busiest: Long = 0): Int {
     val r = amount.toDouble() / scale
     return when { r <= 0.5 -> 1; r < 1.0 -> 2; else -> 3 }
 }
+
+/** A month as Monday-first week columns of 7 days; days outside the month are null. */
+fun monthColumns(month: YearMonth): List<List<java.time.LocalDate?>> {
+    val lead = month.atDay(1).dayOfWeek.value - 1
+    val cells = lead + month.lengthOfMonth()
+    return (0 until (cells + 6) / 7).map { col ->
+        (0 until 7).map { row -> (col * 7 + row - lead + 1).takeIf { it in 1..month.lengthOfMonth() }?.let(month::atDay) }
+    }
+}
+
+/** Days of [month] that have happened by [today]: the whole month once it is over, none before it starts. */
+fun daysCounted(month: YearMonth, today: java.time.LocalDate): Int = when {
+    month < YearMonth.from(today) -> month.lengthOfMonth()
+    month == YearMonth.from(today) -> today.dayOfMonth
+    else -> 0
+}

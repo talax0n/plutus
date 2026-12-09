@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.Flow
 
 private const val ROW = """
     SELECT t.id, t.amount, t.direction, t.occurredAt, t.categoryId, c.name AS categoryName, c.icon AS categoryIcon,
-           t.bankCategory, t.note, t.source, t.possibleDuplicate,
+           t.bankCategory, t.note, t.source, t.possibleDuplicate, t.owedBack,
            (t.source = 'MANUAL' AND EXISTS(SELECT 1 FROM captured_notifications n WHERE n.transactionId = t.id)) AS matched
     FROM transactions t LEFT JOIN categories c ON c.id = t.categoryId
 """
@@ -29,6 +29,19 @@ interface PlutusDao {
     // Transactions
     @Query("$ROW WHERE t.occurredAt >= :from AND t.occurredAt < :to ORDER BY t.occurredAt DESC")
     fun rowsBetween(from: Long, to: Long): Flow<List<TxnRow>>
+
+    /** Rows that count toward income or spending (own-account moves left out), both directions. */
+    @Query("$ROW WHERE t.occurredAt >= :from AND t.occurredAt < :to AND (t.categoryId IS NULL OR t.categoryId NOT IN (SELECT id FROM categories WHERE excludeFromSpending = 1)) ORDER BY t.occurredAt DESC")
+    fun countedRowsBetween(from: Long, to: Long): Flow<List<TxnRow>>
+
+    @Query("$ROW WHERE t.owedBack = 1 ORDER BY t.occurredAt DESC")
+    fun owedRows(): Flow<List<TxnRow>>
+
+    @Query("SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE owedBack = 1")
+    fun owedTotal(): Flow<Long>
+
+    @Query("UPDATE transactions SET owedBack = :owed WHERE id = :id")
+    suspend fun setOwedBack(id: Long, owed: Boolean)
 
     @Query("$ROW ORDER BY t.occurredAt DESC LIMIT :limit")
     fun recent(limit: Int): Flow<List<TxnRow>>
