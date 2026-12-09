@@ -25,7 +25,8 @@ class ParserTest {
     @Test fun parse_incomingGuess() {
         assertEquals(Txn(Direction.IN, 1500000, "Gaji"),
             parseBca("BCA mobile", "Financial Diary: Pemasukan sebesar IDR 1,500,000.00 di kategori Gaji."))
-        assertEquals(Txn(Direction.IN, 200000, "Account Transfer"),
+        // An invented pre-observation format; the real one is covered by incoming_myBcaReal. Still money in via the generic rule.
+        assertEquals(Txn(Direction.IN, 200000, null),
             parseBca("Financial Diary", "You received IDR 200,000.00 from Account Transfer."))
     }
 
@@ -54,4 +55,15 @@ class ParserTest {
 
     @Test fun incoming_promoCashbackIsNotIncome() =
         assertEquals(ParseResult.Unrecognized, parseBca("myBCA", "Cashback Rp10.000 masuk ke saldo kamu! Belanja sekarang."))
+
+    // Observed on the owner's phone, 9 Dec 2026.
+    @Test fun incoming_myBcaReal() = assertEquals(
+        ParseResult.Txn(Direction.IN, 1, "Account Transfer", counterparty = "**KA ****NIO"),
+        parseBca("Financial Diary", "You received IDR 1.00 from **KA ****NIO at Account Transfer category."),
+    )
+
+    @Test fun incoming_bcaMobileReal() = assertEquals(
+        ParseResult.Txn(Direction.IN, 1, "Transfer Rekening", counterparty = "**KA ****NIO"),
+        parseBca("BCA mobile", "Financial Diary: Pemasukan sebesar IDR 1.00 dari **KA ****NIO di kategori Transfer Rekening."),
+    )
 }

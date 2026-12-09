@@ -17,10 +17,20 @@ private val SENDER = Regex("""(?i)\b(?:dari|from)\s+([A-Za-z][A-Za-z.'\- ]{1,40}
 /** The sender's name in an incoming-money notification ("... dari DARREN ..." / "... from Darren ..."), if it names one. */
 fun senderOf(text: String): String? = SENDER.find(text)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }
 
-private fun tokens(s: String) = s.lowercase().split(Regex("[^a-z]+")).filter { it.length >= 2 }.toSet()
+private fun tokens(s: String) = s.lowercase().split(Regex("[^a-z*]+")).filter { it.length >= 2 }.toSet()
 
-/** Bank names are often the full legal name ("DARREN OLIVER PUTRA") while the split says "Darren": any shared word counts. */
-private fun sameFriend(sender: String, friend: String) = (tokens(sender) intersect tokens(friend)).isNotEmpty()
+/** "**ka" matches "kaka": each * is one hidden letter, and at least two letters must be visible to count. */
+private fun maskMatches(masked: String, word: String) =
+    masked.count { it != '*' } >= 2 && masked.length == word.length && masked.zip(word).all { (m, w) -> m == '*' || m == w }
+
+/**
+ * Bank names are often the full legal name ("DARREN OLIVER PUTRA") while the split says "Darren", and BCA masks most
+ * letters ("***REN ****VER"). Any word of the sender that equals or mask-matches a word of the friend's name counts.
+ */
+private fun sameFriend(sender: String, friend: String): Boolean {
+    val f = tokens(friend).filterNot { '*' in it }
+    return tokens(sender).any { s -> f.any { w -> s == w || ('*' in s && maskMatches(s, w)) } }
+}
 
 /**
  * Which open shares an incoming [amount] received at [at] repays. A friend fits when one of their shares, or all of

@@ -42,4 +42,15 @@ class RepaymentTest {
 
     @Test fun redact_keepsDottedAndCommaAmounts() =
         assertEquals("Dana masuk Rp 120.000 dan IDR 1,250,000.00", redactCodes("Dana masuk Rp 120.000 dan IDR 1,250,000.00"))
+
+    private val kaka = OpenDebt(9, "Kaka Antonio", 75_000, t0)
+
+    @Test fun maskedBankName_matchesFriend() =
+        assertEquals(Repayment.Settle("Kaka Antonio", listOf(9L)), matchRepayment(75_000, "**KA ****NIO", 2_000, listOf(kaka, OpenDebt(10, "Sheriska", 75_000, t0))))
+
+    @Test fun maskedBankName_matchesShortFriendName() =
+        assertEquals(Repayment.Settle("Darren", listOf(1L)), matchRepayment(120_000, "***REN ****VER", 2_000, listOf(darren1, sheriska)))
+
+    @Test fun maskedBankName_wrongLetters_asks() =
+        assertEquals(Repayment.Ask(listOf(Candidate("Kaka Antonio", listOf(9L), 75_000))), matchRepayment(75_000, "**DI ****NTO", 2_000, listOf(kaka)))
 }

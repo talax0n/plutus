@@ -75,25 +75,25 @@ class Ingestor(private val db: PlutusDb) {
                 null
             }
             is Decision.Create -> {
-                val categoryId = p.bankCategory?.let { dao.ruleFor(normalizeBankCategory(it)) }
+                val categoryId = p.bankCategory?.let { dao.ruleFor(normalizeBankCategory(it), kindOf(p.direction)) }
                 val id = dao.insert(Transaction(
                     amount = p.amount, direction = p.direction, occurredAt = at, categoryId = categoryId,
-                    bankCategory = p.bankCategory, source = Source.NOTIFICATION, sourceApp = pkg, rawText = raw,
+                    bankCategory = p.bankCategory, note = p.counterparty, source = Source.NOTIFICATION, sourceApp = pkg, rawText = raw,
                     possibleDuplicate = d.possibleDuplicate,
                 ))
                 dao.insertCapture(linked(id))
                 settleBill(id)
-                if (p.direction == Direction.IN) settleRepayment(id, raw)
+                if (p.direction == Direction.IN) settleRepayment(id, p.counterparty ?: senderOf(raw))
                 id
             }
         }
     }
 
     /** Settles split shares this incoming money repays, when the sender's name and the amount both point to one friend. */
-    private suspend fun settleRepayment(txnId: Long, raw: String) {
+    private suspend fun settleRepayment(txnId: Long, sender: String?) {
         val t = dao.transaction(txnId) ?: return
         val open = dao.openSharesOnce().map { OpenDebt(it.id, it.friend, it.amount, it.occurredAt) }
-        val m = matchRepayment(t.amount, senderOf(raw), t.occurredAt, open) as? Repayment.Settle ?: return
+        val m = matchRepayment(t.amount, sender, t.occurredAt, open) as? Repayment.Settle ?: return
         dao.settleShares(m.shareIds, t.occurredAt, txnId)
     }
 
@@ -127,7 +127,7 @@ class Ingestor(private val db: PlutusDb) {
         val caps = dao.capturesFor(manualId)
         val first = caps.minByOrNull { it.postedAt } ?: return@withTransaction
         val bank = parseBca(null, first.rawText.substringAfter('\n')) as? ParseResult.Txn ?: return@withTransaction
-        val categoryId = bank.bankCategory?.let { dao.ruleFor(normalizeBankCategory(it)) }
+        val categoryId = bank.bankCategory?.let { dao.ruleFor(normalizeBankCategory(it), kindOf(bank.direction)) }
         val newId = dao.insert(Transaction(
             amount = bank.amount, direction = bank.direction, occurredAt = first.postedAt, categoryId = categoryId,
             bankCategory = bank.bankCategory, source = Source.NOTIFICATION, sourceApp = first.packageName, rawText = first.rawText,
@@ -140,6 +140,9 @@ class Ingestor(private val db: PlutusDb) {
     suspend fun setCategory(txnId: Long, categoryId: Long?) = db.withTransaction {
         val t = dao.transaction(txnId) ?: return@withTransaction
         dao.update(t.copy(categoryId = categoryId))
-        if (categoryId != null && t.bankCategory != null) dao.upsertRule(BankCategoryRule(normalizeBankCategory(t.bankCategory), categoryId))
+        // Rules are keyed by BCA's category alone, so only payments teach them; money in uses the same BCA names.
+        if (categoryId != null && t.bankCategory != null && t.direction == Direction.OUT) dao.upsertRule(BankCategoryRule(normalizeBankCategory(t.bankCategory), categoryId))
     }
 }
+
+private fun kindOf(d: Direction) = if (d == Direction.OUT) CategoryKind.EXPENSE else CategoryKind.INCOME

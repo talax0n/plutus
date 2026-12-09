@@ -189,8 +189,10 @@ interface PlutusDao {
     }
 
     // Rules
-    @Query("SELECT categoryId FROM bank_category_rules WHERE bankCategory = :normalized")
-    suspend fun ruleFor(normalized: String): Long?
+    /** A learned mapping, only when its category is the right kind for the money's direction (no expense category on money in). */
+    @Query("SELECT r.categoryId FROM bank_category_rules r JOIN categories c ON c.id = r.categoryId WHERE r.bankCategory = :normalized AND c.kind = :kind")
+    suspend fun ruleFor(normalized: String, kind: CategoryKind): Long?
+
 
     @Upsert suspend fun upsertRule(r: BankCategoryRule)
     @Insert suspend fun insertRulesStrict(r: List<BankCategoryRule>)
