@@ -23,8 +23,8 @@ Plutus reads the payment notifications from myBCA and BCA mobile, turns each one
   <img src="docs/screenshots/bills.png" width="24%" alt="Bills with due dates and paid status" />
 </p>
 <p align="center">
+  <img src="docs/screenshots/calendar.png" width="24%" alt="Spending calendar shaded by daily spending" />
   <img src="docs/screenshots/overview-tiles.png" width="24%" alt="Overview tiles: top category, budget, money flow, savings, bills" />
-  <img src="docs/screenshots/budgets.png" width="24%" alt="Budgets with category rings" />
   <img src="docs/screenshots/add.png" width="24%" alt="Manual entry keypad" />
   <img src="docs/screenshots/menu.png" width="24%" alt="Grid menu opened from the dock" />
 </p>
