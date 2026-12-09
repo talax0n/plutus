@@ -11,6 +11,7 @@ Plutus reads the payment notifications from myBCA and BCA mobile, turns each one
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)
 ![Room](https://img.shields.io/badge/Storage-Room%20(SQLite)-003B57?logo=sqlite&logoColor=white)
 ![No internet permission](https://img.shields.io/badge/Network-none-success)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 </div>
 
@@ -146,4 +147,4 @@ The visual design takes cues from [Worthful](https://worthful.app). Some early l
 
 ## License
 
-No license has been chosen yet, so all rights are reserved by the author. Open an issue if you'd like to use the code.
+Released under the [MIT License](LICENSE).
