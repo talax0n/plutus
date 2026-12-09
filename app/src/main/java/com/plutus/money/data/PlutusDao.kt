@@ -16,6 +16,10 @@ private const val ROW = """
     FROM transactions t LEFT JOIN categories c ON c.id = t.categoryId
 """
 
+private const val INCOME = """
+    t.direction = 'IN' AND (t.categoryId IS NULL OR t.categoryId NOT IN (SELECT id FROM categories WHERE excludeFromSpending = 1))
+"""
+
 private const val SPENDING = """
     t.direction = 'OUT' AND (t.categoryId IS NULL OR t.categoryId NOT IN (SELECT id FROM categories WHERE excludeFromSpending = 1))
 """
@@ -61,7 +65,8 @@ interface PlutusDao {
     @Query("SELECT COALESCE(SUM(t.amount), 0) FROM transactions t WHERE t.occurredAt >= :from AND t.occurredAt < :to AND $SPENDING")
     fun spentBetween(from: Long, to: Long): Flow<Long>
 
-    @Query("SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE occurredAt >= :from AND occurredAt < :to AND direction = 'IN'")
+    /** Money in, minus moves between the owner's own accounts (categories excluded from spending). */
+    @Query("SELECT COALESCE(SUM(t.amount), 0) FROM transactions t WHERE t.occurredAt >= :from AND t.occurredAt < :to AND $INCOME")
     fun incomeBetween(from: Long, to: Long): Flow<Long>
 
     @Query("""
