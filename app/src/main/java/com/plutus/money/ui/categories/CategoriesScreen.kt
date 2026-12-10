@@ -1,5 +1,6 @@
 package com.plutus.money.ui.categories
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,7 +36,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,7 +58,7 @@ fun CategoriesScreen(onBack: () -> Unit) {
     val dao = AppGraph.dao
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val categories by remember { dao.categories() }.collectAsState(emptyList())
+    val categories by remember { dao.categories() }.collectAsStateWithLifecycle(emptyList())
     var editing by remember { mutableStateOf<Category?>(null) }
 
     Scaffold(

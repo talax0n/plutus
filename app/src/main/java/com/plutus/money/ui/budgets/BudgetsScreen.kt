@@ -1,5 +1,6 @@
 package com.plutus.money.ui.budgets
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,7 +26,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -77,12 +77,12 @@ fun BudgetsScreen(padding: PaddingValues) {
     val weekRange = remember(today, now.zone) { periodRange(Period.WEEKLY, now).let { it.first.toEpochMilli() to it.second.toEpochMilli() } }
     val dayRange = remember(today, now.zone) { periodRange(Period.DAILY, now).let { it.first.toEpochMilli() to it.second.toEpochMilli() } }
 
-    val budgets by remember { dao.budgets() }.collectAsState(emptyList())
-    val categories by remember { dao.categories() }.collectAsState(emptyList())
-    val byCategory by remember(range) { dao.spendByCategory(range.first, range.second) }.collectAsState(emptyList())
-    val spentMonth by remember(range) { dao.spentBetween(range.first, range.second) }.collectAsState(0L)
-    val spentWeek by remember(weekRange) { dao.spentBetween(weekRange.first, weekRange.second) }.collectAsState(0L)
-    val spentDay by remember(dayRange) { dao.spentBetween(dayRange.first, dayRange.second) }.collectAsState(0L)
+    val budgets by remember { dao.budgets() }.collectAsStateWithLifecycle(emptyList())
+    val categories by remember { dao.categories() }.collectAsStateWithLifecycle(emptyList())
+    val byCategory by remember(range) { dao.spendByCategory(range.first, range.second) }.collectAsStateWithLifecycle(emptyList())
+    val spentMonth by remember(range) { dao.spentBetween(range.first, range.second) }.collectAsStateWithLifecycle(0L)
+    val spentWeek by remember(weekRange) { dao.spentBetween(weekRange.first, weekRange.second) }.collectAsStateWithLifecycle(0L)
+    val spentDay by remember(dayRange) { dao.spentBetween(dayRange.first, dayRange.second) }.collectAsStateWithLifecycle(0L)
     var editing by remember { mutableStateOf<Editing?>(null) }
 
     fun limitOf(p: Period, c: Long?) = budgets.firstOrNull { it.period == p && it.categoryId == c }?.limit

@@ -1,5 +1,6 @@
 package com.plutus.money.ui.settings
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.ComponentName
 import android.content.Context
 import androidx.compose.runtime.LaunchedEffect
@@ -52,7 +53,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -103,11 +103,11 @@ fun SettingsScreen(padding: PaddingValues, onCategories: () -> Unit, onReview: (
     val granted = remember(resumes) { ListenerHealth.isGranted(ctx) }
     val running = remember(resumes) { ListenerHealth.isRunning(ctx) }
     val popup = remember(resumes) { QuickTag.canShow(ctx) }
-    val reviewCount by remember { AppGraph.dao.reviewCount() }.collectAsState(0)
+    val reviewCount by remember { AppGraph.dao.reviewCount() }.collectAsStateWithLifecycle(0)
     val startImport = rememberBackupImport()
 
     fun toast(msg: String) = Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
-    val install by Installer.state.collectAsState()
+    val install by Installer.state.collectAsStateWithLifecycle()
     LaunchedEffect(install) { (install as? InstallState.Failed)?.let { toast(it.message) } }
 
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->

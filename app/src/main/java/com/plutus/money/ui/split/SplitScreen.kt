@@ -1,5 +1,6 @@
 package com.plutus.money.ui.split
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,7 +37,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -81,7 +81,7 @@ fun SplitScreen(txnId: Long, onBack: () -> Unit, onSaved: () -> Unit) {
     val dao = AppGraph.dao
     val scope = rememberCoroutineScope()
     val txn by produceState<Transaction?>(null, txnId) { value = dao.transaction(txnId) }
-    val recent by remember { dao.recentFriends() }.collectAsState(emptyList())
+    val recent by remember { dao.recentFriends() }.collectAsStateWithLifecycle(emptyList())
     val people = remember { mutableStateListOf<Person>() }
     var equal by remember { mutableStateOf(true) }
     var adding by remember { mutableStateOf("") }

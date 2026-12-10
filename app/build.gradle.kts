@@ -37,7 +37,9 @@ android {
         val key = signingConfigs.findByName("plutus") ?: signingConfigs.getByName("debug")
         debug { signingConfig = key }
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = key
         }
     }

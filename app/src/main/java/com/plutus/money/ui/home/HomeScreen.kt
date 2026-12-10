@@ -1,5 +1,8 @@
 package com.plutus.money.ui.home
 
+import com.plutus.money.ui.Motion
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -37,7 +40,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -159,18 +161,18 @@ fun HomeScreen(
     val month = remember(today, now.zone) { periodRange(Period.MONTHLY, now).let { it.first.toEpochMilli() to it.second.toEpochMilli() } }
     val shownMonth = ranges.getValue(Period.MONTHLY)
     val prevMonth = shown.minusMonths(1).let { ms(it.atDay(1)) to ms(shown.atDay(1)) }
-    val incomeMonth by remember(shownMonth) { dao.incomeBetween(shownMonth.first, shownMonth.second) }.collectAsState(0L)
-    val incomePrev by remember(prevMonth) { dao.incomeBetween(prevMonth.first, prevMonth.second) }.collectAsState(0L)
-    val spentPrev by remember(prevMonth) { dao.spentBetween(prevMonth.first, prevMonth.second) }.collectAsState(0L)
-    val bills by remember { dao.bills() }.collectAsState(emptyList())
-    val monthPts by remember(shownMonth) { dao.spendPoints(shownMonth.first, shownMonth.second) }.collectAsState(emptyList())
-    val billsPaid by remember(shown) { dao.billPayments(shown.toString()) }.collectAsState(emptyList())
-    val spent = Period.entries.associateWith { p -> val x = ranges.getValue(p); remember(x) { dao.spentBetween(x.first, x.second) }.collectAsState(0L).value }
-    val income by remember(r) { dao.incomeBetween(r.first, r.second) }.collectAsState(0L)
-    val budgets by remember { dao.budgets() }.collectAsState(emptyList())
-    val byCategory by remember(r) { dao.spendByCategory(r.first, r.second) }.collectAsState(emptyList())
-    val recent by remember { dao.recent(6) }.collectAsState(emptyList())
-    val reviewCount by remember { dao.reviewCount() }.collectAsState(0)
+    val incomeMonth by remember(shownMonth) { dao.incomeBetween(shownMonth.first, shownMonth.second) }.collectAsStateWithLifecycle(0L)
+    val incomePrev by remember(prevMonth) { dao.incomeBetween(prevMonth.first, prevMonth.second) }.collectAsStateWithLifecycle(0L)
+    val spentPrev by remember(prevMonth) { dao.spentBetween(prevMonth.first, prevMonth.second) }.collectAsStateWithLifecycle(0L)
+    val bills by remember { dao.bills() }.collectAsStateWithLifecycle(emptyList())
+    val monthPts by remember(shownMonth) { dao.spendPoints(shownMonth.first, shownMonth.second) }.collectAsStateWithLifecycle(emptyList())
+    val billsPaid by remember(shown) { dao.billPayments(shown.toString()) }.collectAsStateWithLifecycle(emptyList())
+    val spent = Period.entries.associateWith { p -> val x = ranges.getValue(p); remember(x) { dao.spentBetween(x.first, x.second) }.collectAsStateWithLifecycle(0L).value }
+    val income by remember(r) { dao.incomeBetween(r.first, r.second) }.collectAsStateWithLifecycle(0L)
+    val budgets by remember { dao.budgets() }.collectAsStateWithLifecycle(emptyList())
+    val byCategory by remember(r) { dao.spendByCategory(r.first, r.second) }.collectAsStateWithLifecycle(emptyList())
+    val recent by remember { dao.recent(6) }.collectAsStateWithLifecycle(emptyList())
+    val reviewCount by remember { dao.reviewCount() }.collectAsStateWithLifecycle(0)
 
     // Trend compares this period day by day with the one before; "Today" has no daily shape, so it trends the month.
     val trendPeriod = if (period == Period.DAILY) Period.MONTHLY else period
@@ -178,16 +180,16 @@ fun HomeScreen(
     val prevStart = remember(trendStart, trendPeriod) { if (trendPeriod == Period.MONTHLY) trendStart.minusMonths(1) else trendStart.minusWeeks(1) }
     val trendDays = if (trendPeriod == Period.MONTHLY) trendStart.lengthOfMonth() else 7
     val prevDays = if (trendPeriod == Period.MONTHLY) prevStart.lengthOfMonth() else 7
-    val curPts by remember(trendStart) { dao.spendPoints(ms(trendStart), ms(trendStart.plusDays(trendDays.toLong()))) }.collectAsState(emptyList())
-    val prevPts by remember(prevStart) { dao.spendPoints(ms(prevStart), ms(prevStart.plusDays(prevDays.toLong()))) }.collectAsState(emptyList())
+    val curPts by remember(trendStart) { dao.spendPoints(ms(trendStart), ms(trendStart.plusDays(trendDays.toLong()))) }.collectAsStateWithLifecycle(emptyList())
+    val prevPts by remember(prevStart) { dao.spendPoints(ms(prevStart), ms(prevStart.plusDays(prevDays.toLong()))) }.collectAsStateWithLifecycle(emptyList())
     val cur = cumulativeDaily(curPts, trendStart, trendDays, now.zone)
     val prev = cumulativeDaily(prevPts, prevStart, prevDays, now.zone)
     val dayIndex = if (isCurrent) java.time.temporal.ChronoUnit.DAYS.between(trendStart, today).toInt().coerceIn(0, trendDays - 1) else trendDays - 1
 
-    val anchor by remember { dao.balanceAnchor() }.collectAsState(null)
-    val sinceAnchor by remember(anchor?.setAt) { dao.bankFlowSince(anchor?.setAt ?: Long.MAX_VALUE) }.collectAsState(BankFlow(0, 0))
+    val anchor by remember { dao.balanceAnchor() }.collectAsStateWithLifecycle(null)
+    val sinceAnchor by remember(anchor?.setAt) { dao.bankFlowSince(anchor?.setAt ?: Long.MAX_VALUE) }.collectAsStateWithLifecycle(BankFlow(0, 0))
     val monthFrom = maxOf(month.first, anchor?.setAt ?: month.first)
-    val thisMonth by remember(monthFrom) { dao.bankFlowSince(monthFrom) }.collectAsState(BankFlow(0, 0))
+    val thisMonth by remember(monthFrom) { dao.bankFlowSince(monthFrom) }.collectAsStateWithLifecycle(BankFlow(0, 0))
     val balance = anchor?.let { it.amount + sinceAnchor.net }
     val prefs = remember { ctx.getSharedPreferences("plutus", Context.MODE_PRIVATE) }
     var hidden by remember { mutableStateOf(prefs.getBoolean("hideBalance", false)) }
@@ -215,8 +217,8 @@ fun HomeScreen(
     val t = tiles()
     var update by remember { mutableStateOf<Release?>(null) }
     var showUpdate by remember { mutableStateOf(false) }
-    val install by Installer.state.collectAsState()
-    val openRequested by Updates.openRequested.collectAsState()
+    val install by Installer.state.collectAsStateWithLifecycle()
+    val openRequested by Updates.openRequested.collectAsStateWithLifecycle()
     LaunchedEffect(openRequested) {
         update = Updates.available(ctx, BuildConfig.VERSION_NAME)
         if (openRequested) { showUpdate = update != null; Updates.openRequested.value = false }
@@ -242,7 +244,8 @@ fun HomeScreen(
                     Text(u.notes.ifBlank { "A new version is available." }, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()))
                     when (val s = install) {
                         is InstallState.Downloading -> {
-                            LinearProgressIndicator(progress = { s.progress }, modifier = Modifier.fillMaxWidth())
+                            val shown by animateFloatAsState(s.progress, Motion.ease(Motion.SHORT), label = "download")
+                            LinearProgressIndicator(progress = { shown }, modifier = Modifier.fillMaxWidth())
                             Text("Downloading ${(s.progress * 100).toInt()}%", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         InstallState.Installing -> Text("Installing. Confirm on the next screen if Android asks.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

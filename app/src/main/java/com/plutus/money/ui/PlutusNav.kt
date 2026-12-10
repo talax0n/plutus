@@ -1,5 +1,20 @@
 package com.plutus.money.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.navigation.NavBackStackEntry
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.draw.shadow
@@ -49,7 +64,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -93,7 +107,7 @@ private enum class Tab(val route: String, val label: String, val icon: ImageVect
 
 @Composable
 fun PlutusRoot() {
-    val budgets by remember { AppGraph.dao.budgets() }.collectAsState(null)
+    val budgets by remember { AppGraph.dao.budgets() }.collectAsStateWithLifecycle(null)
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         when {
             budgets == null -> Box(Modifier.fillMaxSize())
@@ -117,7 +131,7 @@ private fun PlutusNav() {
     val route = entry?.destination?.route
     val onTab = Tab.entries.any { it.route == route }
     val openTxn = { id: Long -> nav.navigate("add?id=$id") }
-    val pending by PendingNav.route.collectAsState()
+    val pending by PendingNav.route.collectAsStateWithLifecycle()
     LaunchedEffect(pending) { pending?.let { nav.navigate(it); PendingNav.route.value = null } }
 
     Scaffold(
@@ -127,7 +141,24 @@ private fun PlutusNav() {
         val padding = PaddingValues(top = scaffoldPadding.calculateTopPadding(), bottom = scaffoldPadding.calculateBottomPadding() + 96.dp)
         var menu by remember { mutableStateOf(false) }
         Box(Modifier.fillMaxSize()) {
-        NavHost(nav, startDestination = Tab.Home.route) {
+        // Tabs cross-fade; pushed screens (add, split, review…) slide a little and fade, all on one ease-in-out curve.
+        fun isTab(e: NavBackStackEntry) = Tab.entries.any { it.route == e.destination.route }
+        fun AnimatedContentTransitionScope<NavBackStackEntry>.push() = !isTab(targetState) || !isTab(initialState)
+        NavHost(
+            nav, startDestination = Tab.Home.route,
+            enterTransition = {
+                if (push()) fadeIn(Motion.ease()) + slideInHorizontally(Motion.ease()) { it / 6 } else fadeIn(Motion.ease())
+            },
+            exitTransition = {
+                if (push()) fadeOut(Motion.ease(Motion.SHORT)) + slideOutHorizontally(Motion.ease()) { -it / 12 } else fadeOut(Motion.ease(Motion.SHORT))
+            },
+            popEnterTransition = {
+                if (push()) fadeIn(Motion.ease()) + slideInHorizontally(Motion.ease()) { -it / 12 } else fadeIn(Motion.ease())
+            },
+            popExitTransition = {
+                if (push()) fadeOut(Motion.ease(Motion.SHORT)) + slideOutHorizontally(Motion.ease()) { it / 6 } else fadeOut(Motion.ease(Motion.SHORT))
+            },
+        ) {
             composable(Tab.Home.route) {
                 HomeScreen(
                     padding, onOpenTransaction = openTxn, onSeeAll = { nav.openTab(Tab.Transactions.route) },
@@ -160,10 +191,14 @@ private fun PlutusNav() {
             composable("review") { ReviewScreen(onBack = { nav.popBackStack() }, onAddManually = { id -> nav.navigate("add?capture=$id") }, onOpen = openTxn) }
             composable("categories") { CategoriesScreen(onBack = { nav.popBackStack() }) }
         }
-        if (onTab) Dock(
+        AnimatedVisibility(
+            onTab,
             Modifier.align(Alignment.BottomCenter).padding(bottom = scaffoldPadding.calculateBottomPadding() + 12.dp),
-            onList = { nav.openTab(Tab.Spending.route) }, onAdd = { nav.navigate("add") }, onMenu = { menu = true },
-        )
+            enter = fadeIn(Motion.ease()) + slideInVertically(Motion.ease()) { it / 2 },
+            exit = fadeOut(Motion.ease(Motion.SHORT)) + slideOutVertically(Motion.ease(Motion.SHORT)) { it / 2 },
+        ) {
+            Dock(Modifier, onList = { nav.openTab(Tab.Spending.route) }, onAdd = { nav.navigate("add") }, onMenu = { menu = true })
+        }
         }
         if (menu) MenuSheet(route, onDismiss = { menu = false }) { r -> menu = false; if (r in Tab.entries.map { it.route }) nav.openTab(r) else nav.navigate(r) }
     }
@@ -182,12 +217,15 @@ private fun Dock(modifier: Modifier, onList: () -> Unit, onAdd: () -> Unit, onMe
 @Composable
 private fun DockButton(icon: ImageVector, label: String, size: Int, onClick: () -> Unit, primary: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
+    val press = remember { MutableInteractionSource() }
+    val pressed by press.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.9f else 1f, Motion.ease(Motion.SHORT), label = "dock")
     Box(
-        Modifier.size(size.dp).shadow(12.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.25f))
+        Modifier.graphicsLayer { scaleX = scale; scaleY = scale }.size(size.dp).shadow(12.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.25f))
             .clip(CircleShape)
             .background(if (primary) scheme.onSurface else if (isSystemInDarkTheme()) scheme.surfaceContainerHighest else scheme.surfaceContainerLow)
             .border(0.5.dp, scheme.outlineVariant, CircleShape)
-            .clickable(onClick = onClick),
+            .clickable(press, LocalIndication.current, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, label, Modifier.size((size * 0.42).dp), tint = if (primary) scheme.surface else scheme.onSurface) }
 }

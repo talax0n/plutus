@@ -1,5 +1,6 @@
 package com.plutus.money.ui.spending
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +23,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -58,9 +58,9 @@ import java.util.Locale
 fun OwedScreen(onBack: () -> Unit, onOpenTransaction: (Long) -> Unit) {
     val dao = AppGraph.dao
     val scope = rememberCoroutineScope()
-    val rows by remember { dao.owedRows() }.collectAsState(emptyList())
-    val total by remember { dao.owedTotal() }.collectAsState(0L)
-    val shares by remember { dao.openShares() }.collectAsState(emptyList())
+    val rows by remember { dao.owedRows() }.collectAsStateWithLifecycle(emptyList())
+    val total by remember { dao.owedTotal() }.collectAsStateWithLifecycle(0L)
+    val shares by remember { dao.openShares() }.collectAsStateWithLifecycle(emptyList())
     val debts = owedByFriend(shares.map { Share(it.friend, it.amount, settled = false) })
     var expanded by remember { mutableStateOf<String?>(null) }
     val ctx = LocalContext.current

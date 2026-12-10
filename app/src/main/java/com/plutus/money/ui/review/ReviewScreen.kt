@@ -1,5 +1,6 @@
 package com.plutus.money.ui.review
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,7 +31,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,9 +50,9 @@ import java.time.ZoneId
 fun ReviewScreen(onBack: () -> Unit, onAddManually: (captureId: Long) -> Unit, onOpen: (Long) -> Unit) {
     val dao = AppGraph.dao
     val scope = rememberCoroutineScope()
-    val unparsed by remember { dao.needsReview() }.collectAsState(emptyList())
-    val dups by remember { dao.possibleDuplicates() }.collectAsState(emptyList())
-    val other by remember { dao.unclassified() }.collectAsState(emptyList())
+    val unparsed by remember { dao.needsReview() }.collectAsStateWithLifecycle(emptyList())
+    val dups by remember { dao.possibleDuplicates() }.collectAsStateWithLifecycle(emptyList())
+    val other by remember { dao.unclassified() }.collectAsStateWithLifecycle(emptyList())
     var showOther by remember { mutableStateOf(false) }
 
     Scaffold(topBar = {

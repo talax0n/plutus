@@ -1,5 +1,6 @@
 package com.plutus.money.ui.bills
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,7 +40,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -87,9 +87,9 @@ fun BillsScreen(padding: PaddingValues) {
     val current = YearMonth.from(today)
     var monthKey by rememberSaveable { mutableStateOf(current.toString()) }
     val month = YearMonth.parse(monthKey)
-    val bills by remember { dao.bills() }.collectAsState(emptyList())
-    val payments by remember(monthKey) { dao.billPayments(monthKey) }.collectAsState(emptyList())
-    val categories by remember { dao.categories() }.collectAsState(emptyList())
+    val bills by remember { dao.bills() }.collectAsStateWithLifecycle(emptyList())
+    val payments by remember(monthKey) { dao.billPayments(monthKey) }.collectAsStateWithLifecycle(emptyList())
+    val categories by remember { dao.categories() }.collectAsStateWithLifecycle(emptyList())
     var editing by remember { mutableStateOf<Bill?>(null) }
     var acting by remember { mutableStateOf<Bill?>(null) }
 
@@ -97,7 +97,7 @@ fun BillsScreen(padding: PaddingValues) {
     val prefs = remember { ctx.getSharedPreferences("plutus", Context.MODE_PRIVATE) }
     var hidden by remember { mutableStateOf(prefs.getBoolean("hideBills", false)) }
     val prevMonth = month.minusMonths(1)
-    val prevPayments by remember(prevMonth) { dao.billPayments(prevMonth.toString()) }.collectAsState(emptyList())
+    val prevPayments by remember(prevMonth) { dao.billPayments(prevMonth.toString()) }.collectAsStateWithLifecycle(emptyList())
     val prevPaidIds = prevPayments.map { it.billId }.toSet()
 
     val paidIds = payments.map { it.billId }.toSet()

@@ -1,5 +1,6 @@
 package com.plutus.money.ui.add
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.Switch
 import com.plutus.money.ui.Segmented
 import androidx.compose.foundation.background
@@ -47,7 +48,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -103,7 +103,7 @@ fun AddScreen(editId: Long?, fromCaptureId: Long? = null, onDone: () -> Unit, on
         date = Instant.ofEpochMilli(t.occurredAt).atZone(zone).toLocalDate().toEpochDay()
     }
 
-    val categories by remember { dao.categories() }.collectAsState(emptyList())
+    val categories by remember { dao.categories() }.collectAsStateWithLifecycle(emptyList())
     val kind = if (direction == Direction.OUT) CategoryKind.EXPENSE else CategoryKind.INCOME
     val shown = categories.filter { it.kind == kind || it.id == categoryId }
     val amount = digits.toLongOrNull() ?: 0L
@@ -195,7 +195,7 @@ fun AddScreen(editId: Long?, fromCaptureId: Long? = null, onDone: () -> Unit, on
         }
 
         if (editId != null && direction == Direction.OUT) {
-            val splits by remember(editId) { dao.splitsForFlow(editId) }.collectAsState(emptyList())
+            val splits by remember(editId) { dao.splitsForFlow(editId) }.collectAsStateWithLifecycle(emptyList())
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(CircleShape).clickable { onSplit(editId) }.padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,

@@ -1,5 +1,6 @@
 package com.plutus.money.ui
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material3.DropdownMenuItem
@@ -188,7 +189,7 @@ fun BudgetBar(spent: Long, limit: Long, modifier: Modifier = Modifier, paceMark:
     val color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
     val track = MaterialTheme.colorScheme.surfaceContainerHighest
     val mark = MaterialTheme.colorScheme.onSurface
-    val frac = if (limit <= 0) 0f else (spent.toFloat() / limit).coerceIn(0f, 1f)
+    val frac by animateFloatAsState(if (limit <= 0) 0f else (spent.toFloat() / limit).coerceIn(0f, 1f), Motion.ease(500), label = "budget")
     Canvas(modifier.fillMaxWidth().height(10.dp)) {
         val h = 6.dp.toPx()
         val y = (size.height - h) / 2

@@ -1,5 +1,6 @@
 package com.plutus.money.ui.spending
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -38,7 +39,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -104,13 +104,13 @@ fun SpendingScreen(padding: PaddingValues, onOpenTransaction: (Long) -> Unit, on
     var donut by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<LocalDate?>(null) }
 
-    val owedTotal by remember { dao.owedTotal() }.collectAsState(0L)
+    val owedTotal by remember { dao.owedTotal() }.collectAsStateWithLifecycle(0L)
     val rows by remember(month, zone) {
         dao.countedRowsBetween(
             month.minusMonths(2).atDay(1).atStartOfDay(zone).toInstant().toEpochMilli(),
             month.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant().toEpochMilli(),
         )
-    }.collectAsState(emptyList())
+    }.collectAsStateWithLifecycle(emptyList())
 
     val dir = if (expense) Direction.OUT else Direction.IN
     val typed = remember(rows, dir) { rows.filter { it.direction == dir } }

@@ -1,5 +1,6 @@
 package com.plutus.money.ui.transactions
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.plutus.money.ui.Segmented
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,7 +29,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,8 +65,8 @@ fun TransactionsScreen(padding: PaddingValues, onOpen: (Long) -> Unit) {
         Period.MONTHLY -> now.minusMonths(offset)
     }
     val (from, to) = periodRange(period, anchor)
-    val rows by remember(from, to) { dao.rowsBetween(from.toEpochMilli(), to.toEpochMilli()) }.collectAsState(emptyList())
-    val categories by remember { dao.categories() }.collectAsState(emptyList())
+    val rows by remember(from, to) { dao.rowsBetween(from.toEpochMilli(), to.toEpochMilli()) }.collectAsStateWithLifecycle(emptyList())
+    val categories by remember { dao.categories() }.collectAsStateWithLifecycle(emptyList())
 
     val filtered = rows.filter { categoryFilter == null || it.categoryId == categoryFilter }
     val zone = ZoneId.systemDefault()

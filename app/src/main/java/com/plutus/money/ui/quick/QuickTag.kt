@@ -1,5 +1,6 @@
 package com.plutus.money.ui.quick
 
+import com.plutus.money.ui.Motion
 import androidx.compose.runtime.rememberCoroutineScope
 import com.plutus.money.domain.Candidate
 import android.content.Intent
@@ -193,8 +194,8 @@ private fun QuickTagOverlay(
         Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null, onClick = onDismiss))
         AnimatedVisibility(
             visible = visible && txn != null,
-            enter = slideInVertically { it } + fadeIn(),
-            exit = slideOutVertically { it } + fadeOut(),
+            enter = slideInVertically(Motion.ease()) { it } + fadeIn(Motion.ease()),
+            exit = slideOutVertically(Motion.ease(Motion.SHORT)) { it } + fadeOut(Motion.ease(Motion.SHORT)),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             // An overlay has no Activity surface providing content color, so set it here.
