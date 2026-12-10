@@ -28,6 +28,8 @@ data class Transaction(
     val possibleDuplicate: Boolean = false,
     /** Money lent out that the owner expects back; cleared when it is repaid. */
     @ColumnInfo(defaultValue = "0") val owedBack: Boolean = false,
+    /** False for a captured payment the owner hasn't looked at yet (no category picked, not kept as is). */
+    @ColumnInfo(defaultValue = "1") val checked: Boolean = true,
 )
 
 @Entity(tableName = "categories")

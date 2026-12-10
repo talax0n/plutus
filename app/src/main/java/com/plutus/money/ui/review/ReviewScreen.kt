@@ -4,6 +4,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,6 +55,12 @@ fun ReviewScreen(onBack: () -> Unit, onAddManually: (captureId: Long) -> Unit, o
     val dups by remember { dao.possibleDuplicates() }.collectAsStateWithLifecycle(emptyList())
     val other by remember { dao.unclassified() }.collectAsStateWithLifecycle(emptyList())
     var showOther by remember { mutableStateOf(false) }
+    val waiting by remember { dao.waiting() }.collectAsStateWithLifecycle(emptyList())
+    val categories by remember { dao.categories() }.collectAsStateWithLifecycle(emptyList())
+    val chosen = remember { mutableStateMapOf<Long, Long>() }
+    // A learned bank-category rule already filled some in; those start out ready.
+    val picks = waiting.associate { it.id to (chosen[it.id] ?: it.categoryId) }
+    fun save(id: Long, categoryId: Long) = scope.launch { AppGraph.ingestor.setCategory(id, categoryId); chosen.remove(id) }
 
     Scaffold(topBar = {
         Box(Modifier.fillMaxWidth().statusBarsPadding().height(48.dp), contentAlignment = Alignment.Center) {
@@ -62,7 +69,14 @@ fun ReviewScreen(onBack: () -> Unit, onAddManually: (captureId: Long) -> Unit, o
         }
     }) { padding ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 24.dp)) {
-            if (unparsed.isEmpty() && dups.isEmpty() && other.isEmpty()) item {
+            waitingSection(
+                waiting, categories, picks,
+                onPick = { id, c -> chosen[id] = c },
+                onSave = { row, c -> save(row.id, c) },
+                onKeep = { row -> scope.launch { dao.markChecked(listOf(row.id)) } },
+                onSaveReady = { picks.forEach { (id, c) -> if (c != null) save(id, c) } },
+            )
+            if (waiting.isEmpty() && unparsed.isEmpty() && dups.isEmpty() && other.isEmpty()) item {
                 Text("All clear. Nothing needs review.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp))
             }
             if (unparsed.isNotEmpty()) {

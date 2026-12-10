@@ -121,7 +121,7 @@ fun AddScreen(editId: Long?, fromCaptureId: Long? = null, onDone: () -> Unit, on
             dao.insert(Transaction(amount = amount, direction = direction, occurredAt = occurredAt, categoryId = categoryId, note = note.ifBlank { null }, source = Source.MANUAL, owedBack = owed && direction == Direction.OUT))
             fromCaptureId?.let { dao.dismissCapture(it) } // the unreadable alert is resolved only once its entry exists
         } else {
-            dao.update(old.copy(amount = amount, direction = direction, occurredAt = occurredAt, note = note.ifBlank { null }, owedBack = owed && direction == Direction.OUT))
+            dao.update(old.copy(amount = amount, direction = direction, occurredAt = occurredAt, note = note.ifBlank { null }, owedBack = owed && direction == Direction.OUT, checked = true))
             if (categoryId != old.categoryId) AppGraph.ingestor.setCategory(old.id, categoryId)
         }
         onDone()

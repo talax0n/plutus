@@ -14,7 +14,7 @@ class BackupTest {
         budgets = listOf(Budget(1, Period.MONTHLY, null, 3_000_000), Budget(2, Period.MONTHLY, 1, 800_000)),
         rules = listOf(BankCategoryRule("makanan", 1)),
         transactions = listOf(
-            Transaction(1, 26000, Direction.OUT, 1_765_000_000_000, 1, "Makanan", null, Source.NOTIFICATION, "com.bca", "BCA mobile\nFinancial Diary: x"),
+            Transaction(1, 26000, Direction.OUT, 1_765_000_000_000, 1, "Makanan", null, Source.NOTIFICATION, "com.bca", "BCA mobile\nFinancial Diary: x", checked = false),
             Transaction(2, 15000, Direction.OUT, 1_765_000_100_000, null, null, "parkir \"cash\"", Source.MANUAL, possibleDuplicate = true, owedBack = true),
         ),
         captures = listOf(CapturedNotification(1, "com.bca", "0|com.bca|0|FCM|1", 1_765_000_000_000, "BCA mobile\nFinancial Diary: x", 1, CaptureStatus.LINKED)),
@@ -61,6 +61,14 @@ class BackupTest {
         for (i in 0 until txns.length()) txns.getJSONObject(i).remove("owedBack")
         val r = decodeBackup(o.toString()) as DecodeResult.Ok
         assertEquals(listOf(false, false), r.data.transactions.map { it.owedBack })
+    }
+
+    @Test fun decode_olderBackupWithoutChecked_treatsAllAsChecked() {
+        val o = JSONObject(encodeBackup(data, Instant.EPOCH))
+        val txns = o.getJSONArray("transactions")
+        for (i in 0 until txns.length()) txns.getJSONObject(i).remove("checked")
+        val r = decodeBackup(o.toString()) as DecodeResult.Ok
+        assertEquals(listOf(true, true), r.data.transactions.map { it.checked })
     }
 
     @Test fun decode_olderBackupWithoutSplits_hasNone() {

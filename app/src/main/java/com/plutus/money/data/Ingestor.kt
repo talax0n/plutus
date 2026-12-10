@@ -79,7 +79,7 @@ class Ingestor(private val db: PlutusDb) {
                 val id = dao.insert(Transaction(
                     amount = p.amount, direction = p.direction, occurredAt = at, categoryId = categoryId,
                     bankCategory = p.bankCategory, note = p.counterparty, source = Source.NOTIFICATION, sourceApp = pkg, rawText = raw,
-                    possibleDuplicate = d.possibleDuplicate,
+                    possibleDuplicate = d.possibleDuplicate, checked = false,
                 ))
                 dao.insertCapture(linked(id))
                 settleBill(id)
@@ -139,7 +139,7 @@ class Ingestor(private val db: PlutusDb) {
     /** Recategorize; for captured transactions, remember the bank category -> category mapping. */
     suspend fun setCategory(txnId: Long, categoryId: Long?) = db.withTransaction {
         val t = dao.transaction(txnId) ?: return@withTransaction
-        dao.update(t.copy(categoryId = categoryId))
+        dao.update(t.copy(categoryId = categoryId, checked = true))
         // Rules are keyed by BCA's category alone, so only payments teach them; money in uses the same BCA names.
         if (categoryId != null && t.bankCategory != null && t.direction == Direction.OUT) dao.upsertRule(BankCategoryRule(normalizeBankCategory(t.bankCategory), categoryId))
     }

@@ -159,6 +159,7 @@ object QuickTag {
         if (categoryId != null && categoryId != t.categoryId) AppGraph.ingestor.setCategory(t.id, categoryId)
         val cleaned = note.trim().ifBlank { null }
         if (cleaned != t.note) AppGraph.dao.transaction(t.id)?.let { AppGraph.dao.update(it.copy(note = cleaned)) }
+        AppGraph.dao.markChecked(listOf(t.id)) // answered: picked, kept as is, or split. Dismissing leaves it waiting.
     }
 }
 

@@ -224,7 +224,14 @@ interface PlutusDao {
     @Query("$ROW WHERE t.possibleDuplicate = 1 ORDER BY t.occurredAt DESC")
     fun possibleDuplicates(): Flow<List<TxnRow>>
 
-    @Query("SELECT (SELECT COUNT(*) FROM captured_notifications WHERE status = 'NEEDS_REVIEW') + (SELECT COUNT(*) FROM transactions WHERE possibleDuplicate = 1)")
+    /** Captured payments the owner hasn't checked yet, newest first. */
+    @Query("$ROW WHERE t.checked = 0 ORDER BY t.occurredAt DESC")
+    fun waiting(): Flow<List<TxnRow>>
+
+    @Query("UPDATE transactions SET checked = 1 WHERE id IN (:ids)")
+    suspend fun markChecked(ids: List<Long>)
+
+    @Query("SELECT (SELECT COUNT(*) FROM captured_notifications WHERE status = 'NEEDS_REVIEW') + (SELECT COUNT(*) FROM transactions WHERE possibleDuplicate = 1 OR checked = 0)")
     fun reviewCount(): Flow<Int>
 
     // Backup

@@ -41,6 +41,7 @@ Plutus reads the payment notifications from myBCA and BCA mobile, turns each one
 
 - **Automatic capture.** Every payment from myBCA or BCA mobile becomes a transaction within seconds, with no bank login and no scraping. Both apps notify for the same payment, so Plutus counts it once.
 - **Tag it on the spot.** A bottom sheet slides up over whatever app you are in, so you can pick a category or add a note while you still remember what you bought.
+- **Nothing slips through.** Dismissed the pop-up, or paid while busy? The payment waits in Review with its category pre-filled when Plutus has learned one, and a quiet "Waiting for your check" notification appears 90 seconds later. Pick a category and save, save every ready one at once, or keep one as it is.
 - **Overview.** Shows what's left to spend, an "on pace / too fast" status, your spending against last month, your top categories, budget per day, money in vs out, your savings rate and bills still to pay. You can step back through earlier months.
 - **Spending calendar.** One square per day of the month, darker the more you spent and red on days over your even daily share of the budget. Tap a day for its total and number of payments.
 - **Spending.** A three-month heatmap (one square per day, so heavy days stand out) or a donut by category, with today, daily average and the change against the same days last month. Switch between expenses and income.

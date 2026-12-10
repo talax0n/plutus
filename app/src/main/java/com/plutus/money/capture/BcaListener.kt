@@ -25,12 +25,15 @@ import java.time.Instant
 class BcaListener : NotificationListenerService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var updateLoop: Job? = null
+    private var waitingLoop: Job? = null
 
     override fun onListenerConnected() {
         ListenerHealth.markConnected(this)
         // Catch up on anything posted while the listener was dead; reposts are ignored by dedup.
         val active = runCatching { activeNotifications }.getOrNull().orEmpty()
         active.sortedBy { it.postTime }.forEach(::handle)
+        waitingLoop?.cancel()
+        waitingLoop = scope.launch { runCatching { WaitingCheck.watch(this@BcaListener) }.onFailure { Log.e("Plutus", "waiting reminder failed", it) } }
         // This service already stays alive for capture, so it doubles as the background update checker.
         updateLoop?.cancel()
         updateLoop = scope.launch {
@@ -43,6 +46,7 @@ class BcaListener : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         updateLoop?.cancel()
+        waitingLoop?.cancel()
         ListenerHealth.markDisconnected(this)
     }
 
