@@ -17,14 +17,20 @@ Plutus reads the payment notifications from myBCA and BCA mobile, turns each one
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/overview.png" width="24%" alt="Overview: left to spend, trend and tiles" />
+  <img src="docs/screenshots/overview.png" width="24%" alt="Overview: left to spend, trend and spending calendar" />
   <img src="docs/screenshots/quick-tag.png" width="24%" alt="Sheet that pops up after a BCA payment" />
-  <img src="docs/screenshots/transactions.png" width="24%" alt="Transactions grouped by day" />
-  <img src="docs/screenshots/bills.png" width="24%" alt="Bills with due dates and paid status" />
+  <img src="docs/screenshots/spending.png" width="24%" alt="Spending heatmap with daily average and change vs last month" />
+  <img src="docs/screenshots/donut.png" width="24%" alt="Spending donut by category" />
 </p>
 <p align="center">
-  <img src="docs/screenshots/calendar.png" width="24%" alt="Spending calendar shaded by daily spending" />
   <img src="docs/screenshots/overview-tiles.png" width="24%" alt="Overview tiles: top category, budget, money flow, savings, bills" />
+  <img src="docs/screenshots/budgets.png" width="24%" alt="Budgets with safe-to-spend per day and category rings" />
+  <img src="docs/screenshots/bills.png" width="24%" alt="Bills as stacked cards with due dates and paid status" />
+  <img src="docs/screenshots/transactions.png" width="24%" alt="Transactions grouped by day" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/split.png" width="24%" alt="Split a bill equally or with custom amounts" />
+  <img src="docs/screenshots/owed.png" width="24%" alt="To be paid back, grouped by friend" />
   <img src="docs/screenshots/add.png" width="24%" alt="Manual entry keypad" />
   <img src="docs/screenshots/menu.png" width="24%" alt="Grid menu opened from the dock" />
 </p>
